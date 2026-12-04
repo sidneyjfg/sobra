@@ -168,7 +168,9 @@ CREATE INDEX bill_instances_competencia ON bill_instances (competencia);
 CREATE TABLE installment_plans (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   descricao    TEXT NOT NULL,
-  valor_total  centavos NOT NULL CHECK (valor_total > 0),
+  valor_avista centavos NOT NULL CHECK (valor_avista > 0),   -- preço da compra à vista
+  valor_total  centavos NOT NULL CHECK (valor_total > 0),    -- total pago = soma das parcelas
+  juros        centavos GENERATED ALWAYS AS (GREATEST(valor_total - valor_avista, 0)) STORED,
   n_parcelas   SMALLINT NOT NULL CHECK (n_parcelas BETWEEN 2 AND 120),
   dono         TEXT NOT NULL DEFAULT 'casa' CHECK (dono IN ('casa','eu','ela')),
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
