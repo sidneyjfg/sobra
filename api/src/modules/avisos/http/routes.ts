@@ -37,8 +37,8 @@ export const avisosRoutes = (db: Db): FastifyPluginAsync => async (app) => {
     const b = corpo.partial().parse(req.body);
     const r = await db.query(
       `update schedules set rotulo = coalesce($2,rotulo), dia_do_mes = coalesce($3,dia_do_mes), hora_aviso = coalesce($4::time,hora_aviso),
-         repetir_ate_informar = coalesce($5,repetir_ate_informar), ativo = coalesce($6,ativo) where id = $1 and deleted_at is null returning id`,
-      [id, b.rotulo ?? null, b.diaDoMes ?? null, b.horaAviso ?? null, b.repetirAteInformar ?? null, b.ativo ?? null]);
+         repetir_ate_informar = coalesce($5,repetir_ate_informar), ativo = coalesce($6,ativo), ref_id = coalesce($7,ref_id) where id = $1 and deleted_at is null returning id`,
+      [id, b.rotulo ?? null, b.diaDoMes ?? null, b.horaAviso ?? null, b.repetirAteInformar ?? null, b.ativo ?? null, b.refId ?? null]);
     if (!r.rows.length) throw naoEncontrado('Agenda');
     return { id };
   });
@@ -48,7 +48,7 @@ export const avisosRoutes = (db: Db): FastifyPluginAsync => async (app) => {
     const { mes } = mesParams.parse(req.params);
     await garantirOcorrencias(db, mes);
     return (await db.query(
-      `select o.id, s.rotulo, s.alvo, s.dia_do_mes as "diaDoMes", o.informado_em as "informadoEm" from schedule_occurrences o
+      `select o.id, s.id as "agendaId", s.ref_id as "refId", s.rotulo, s.alvo, s.dia_do_mes as "diaDoMes", o.informado_em as "informadoEm" from schedule_occurrences o
        join schedules s on s.id = o.schedule_id where o.competencia = $1 and s.deleted_at is null order by s.dia_do_mes`, [mes])).rows;
   });
 

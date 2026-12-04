@@ -42,6 +42,7 @@ fun RecebimentosTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit,
     val pessoas = carregador(recarga) { c.api.pessoas() }
     val exec = rememberExecutor()
     var informando by remember { mutableStateOf<Ocorrencia?>(null) }
+    var editando by remember { mutableStateOf<Ocorrencia?>(null) }
     var rotulo by remember { mutableStateOf("") }
     var dia by remember { mutableStateOf("5") }
     var quem by remember { mutableStateOf("eu") }
@@ -55,23 +56,33 @@ fun RecebimentosTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit,
             if (lista.isEmpty()) Vazio("Nenhum lembrete", "Crie um lembrete (ex.: Salário, dia 5) abaixo.")
             else Grupo {
                 lista.forEach { o ->
-                    Linha(o.rotulo, "Dia ${o.diaDoMes}", Icones.Moeda, tag = if (o.informadoEm != null) "Recebido" else "Falta informar", tagAlerta = o.informadoEm == null,
-                        aoTocar = if (o.informadoEm == null) ({ informando = o }) else null)
+                    val dono = pessoas.dados.orEmpty().firstOrNull { it.id == o.refId }?.let { if (it.tipo == "eu") "Meu" else "Dela" }
+                    Linha(o.rotulo, "Dia ${o.diaDoMes}" + (dono?.let { " · $it" } ?: ""), Icones.Moeda, tag = if (o.informadoEm != null) "Recebido" else "Falta informar", tagAlerta = o.informadoEm == null,
+                        aoTocar = { editando = o; rotulo = o.rotulo; dia = o.diaDoMes.toString(); quem = pessoas.dados.orEmpty().firstOrNull { it.id == o.refId }?.tipo ?: "eu" })
                 }
             }
         }
         Cartao {
-            Text("Novo lembrete", color = cores.ink, fontWeight = FontWeight.SemiBold)
+            Text(if (editando != null) "Editar lembrete" else "Novo lembrete", color = cores.ink, fontWeight = FontWeight.SemiBold)
             CampoTexto(rotulo, { rotulo = it }, "Nome (ex.: Salário)", Modifier.padding(top = 8.dp))
             CampoTexto(dia, { dia = it.filter { ch -> ch.isDigit() } }, "Dia do mês", Modifier.padding(top = 8.dp), numero = true)
             Segmentado(listOf("eu" to "Meu", "ela" to "Dela"), quem, { quem = it }, Modifier.padding(top = 8.dp))
             val d = dia.toIntOrNull()
-            BotaoPrimario("Criar lembrete", {
-                exec.rodar(aoFim = { rotulo = ""; c.mudou() }) {
+            val ed = editando
+            BotaoPrimario(if (ed != null) "Salvar alterações" else "Criar lembrete", {
+                exec.rodar(aoFim = { rotulo = ""; dia = "5"; editando = null; c.mudou() }) {
                     val p = pessoas.dados.orEmpty().firstOrNull { it.tipo == quem } ?: error("Cadastre as pessoas no Início primeiro")
-                    c.api.criarLembrete(rotulo.trim(), d!!, p.id)
+                    if (ed != null) c.api.editarLembrete(ed.agendaId, rotulo.trim(), d!!, p.id)
+                    else c.api.criarLembrete(rotulo.trim(), d!!, p.id)
                 }
             }, Modifier.padding(top = 10.dp), habilitado = rotulo.isNotBlank() && d != null && d in 1..31 && !exec.ocupado)
+            if (ed != null) {
+                if (ed.informadoEm == null) BotaoSecundario("Informar quanto caiu", { informando = ed }, Modifier.padding(top = 8.dp))
+                BotaoSecundario("Apagar lembrete", {
+                    exec.rodar(aoFim = { rotulo = ""; dia = "5"; editando = null; c.mudou() }) { c.api.apagarLembrete(ed.agendaId) }
+                }, Modifier.padding(top = 8.dp), perigo = true)
+                BotaoSecundario("Cancelar edição", { editando = null; rotulo = ""; dia = "5" }, Modifier.padding(top = 8.dp))
+            }
         }
     }
     informando?.let { o ->

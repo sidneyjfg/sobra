@@ -2,6 +2,8 @@ package br.com.sobra.core.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -264,8 +266,11 @@ fun Espaco(h: Int = 12) { Spacer(Modifier.height(h.dp)) }
 
 @Composable
 fun Tela(modifier: Modifier = Modifier, conteudo: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val foco = androidx.compose.ui.platform.LocalFocusManager.current
+    val teclado = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     Column(
         modifier.fillMaxSize().background(cores.bg)
+            .pointerInput(Unit) { detectTapGestures(onTap = { foco.clearFocus(); teclado?.hide() }) }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

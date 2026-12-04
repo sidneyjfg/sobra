@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,41 +31,38 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import br.com.sobra.core.Money
 import br.com.sobra.core.ui.cores
-import kotlin.math.PI
-import kotlin.math.sin
 
 /** O Pote: círculo com líquido ondulando; o nível é a fração do que ainda está livre. */
 @Composable
 fun PoteVisual(rotuloTopo: String, valor: Long, linhaA: String, linhaB: String, nivel: Float, vermelho: Boolean, modifier: Modifier = Modifier) {
     val c = cores
-    val sobe = remember { Animatable(0f) }
-    LaunchedEffect(nivel) { sobe.animateTo(nivel.coerceIn(0.08f, 0.95f), tween(1800)) }
+    val sobe = remember { Animatable(nivel.coerceIn(0.08f, 0.95f)) }
+    val subida = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { subida.animateTo(1f, tween(1800, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))) }
+    LaunchedEffect(nivel) { sobe.animateTo(nivel.coerceIn(0.08f, 0.95f), tween(800)) }
     val t = rememberInfiniteTransition(label = "ondas")
-    val fase1 by t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "f1")
-    val fase2 by t.animateFloat((2 * PI).toFloat(), 0f, infiniteRepeatable(tween(6200, easing = LinearEasing), RepeatMode.Restart), label = "f2")
+    val giro1 by t.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "g1")
+    val giro2 by t.animateFloat(360f, 0f, infiniteRepeatable(tween(13000, easing = LinearEasing), RepeatMode.Restart), label = "g2")
     val liquido = if (vermelho) c.alert else c.primary
 
     Box(modifier.size(250.dp), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.size(250.dp)) {
-            val r = size.width / 2f
-            val disco = Path().apply { addOval(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)) }
+            val w = size.width
+            val r = w / 2f
+            val disco = Path().apply { addOval(androidx.compose.ui.geometry.Rect(0f, 0f, w, w)) }
             drawCircle(c.surface, radius = r)
             clipPath(disco) {
-                val topo = size.height * (1f - sobe.value)
-                fun onda(fase: Float, amp: Float, freq: Float, cor: androidx.compose.ui.graphics.Color) {
-                    val p = Path()
-                    p.moveTo(0f, size.height)
-                    var x = 0f
-                    while (x <= size.width) {
-                        p.lineTo(x, topo + amp * sin(x / size.width * 2f * PI.toFloat() * freq + fase))
-                        x += 4f
+                // como no esboço: dois quadrados arredondados de 200% girando; o topo deles desenha a onda
+                val nivelFinal = sobe.value
+                val base = w * (1f - nivelFinal) + (1f - subida.value) * 0.55f * w
+                fun quadrado(topo: Float, giro: Float, raio: Float, cor: androidx.compose.ui.graphics.Color) {
+                    val lado = 2f * w
+                    rotate(giro, pivot = Offset(w / 2f, topo + lado / 2f)) {
+                        drawRoundRect(cor, topLeft = Offset(-w / 2f, topo), size = androidx.compose.ui.geometry.Size(lado, lado), cornerRadius = androidx.compose.ui.geometry.CornerRadius(lado * raio))
                     }
-                    p.lineTo(size.width, size.height)
-                    p.close()
-                    drawPath(p, cor)
                 }
-                onda(fase2, 9f, 1.2f, liquido.copy(alpha = 0.35f))
-                onda(fase1, 7f, 1.6f, liquido)
+                quadrado(base - 0.02f * w, giro2, 0.42f, liquido.copy(alpha = 0.35f))
+                quadrado(base, giro1, 0.40f, liquido)
             }
             drawCircle(liquido, radius = r - 1f, style = Stroke(width = 4f))
         }
