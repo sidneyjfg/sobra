@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
     val saldos: Dupla = Dupla(),
     val saldosPessoais: Dupla = Dupla(),
     val dividasDoMes: Dupla = Dupla(),
+    val contasPessoais: Dupla = Dupla(),
     val deficitParaProximo: Long = 0,
 )
 @Serializable data class PoteResposta(val competencia: String, val pote: Pote)
