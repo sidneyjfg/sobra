@@ -33,6 +33,7 @@ import br.com.sobra.core.ui.Grupo
 import br.com.sobra.core.ui.Icones
 import br.com.sobra.core.ui.Linha
 import br.com.sobra.core.ui.Rotulo
+import br.com.sobra.core.ui.SeletorMes
 import br.com.sobra.core.ui.Segmentado
 import br.com.sobra.core.ui.Tela
 import br.com.sobra.core.ui.Topo
@@ -68,7 +69,7 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
                     abertas.forEach { d ->
                         Linha(
                             titulo = d.pessoa,
-                            subtitulo = listOfNotNull(d.descricao, d.parcelas?.let { "$it parcelas" }).joinToString(" · ").ifBlank { null },
+                            subtitulo = listOfNotNull(d.descricao, d.parcelas?.let { "$it parcelas" }, d.origem?.let { "de ${Competencia.rotulo(it)}" }, d.vence?.let { "cai em ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "dela" else null).joinToString(" · ").ifBlank { null },
                             icone = Icones.Pessoa, tag = if (d.forma == "cartao") "Cartão" else "Pix",
                             valor = Money.format(d.saldo), aoTocar = { pagando = d },
                         )
@@ -106,6 +107,10 @@ fun NovaDividaTela(c: AppContainer, aoVoltar: () -> Unit) {
     var total by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
     var parcelas by remember { mutableStateOf("") }
+    var dono by remember { mutableStateOf("eu") }
+    var cai by remember { mutableStateOf(true) }
+    var origem by remember { mutableStateOf(Competencia.anterior(Competencia.atual())) }
+    var vence by remember { mutableStateOf(Competencia.atual()) }
     val v = Money.parse(total)
 
     Tela {
@@ -118,13 +123,20 @@ fun NovaDividaTela(c: AppContainer, aoVoltar: () -> Unit) {
         CampoDinheiro(total, { total = it }, "Valor total")
         CampoTexto(desc, { desc = it }, "Descrição (opcional)")
         CampoTexto(parcelas, { parcelas = it.filter { ch -> ch.isDigit() } }, "Parcelas (opcional)", numero = true)
+        Rotulo("Quem paga")
+        Segmentado(listOf("eu" to "Eu", "ela" to "Ela"), dono, { dono = it })
+        Rotulo("De qual mês é a dívida")
+        SeletorMes(origem, { origem = it })
+        Rotulo("Cai em qual mês? (sai do saldo de quem paga naquele mês)")
+        Segmentado(listOf("sim" to "Cai num mês", "nao" to "Sem mês"), if (cai) "sim" else "nao", { cai = it == "sim" })
+        if (cai) SeletorMes(vence, { vence = it })
         exec.aviso?.let { Text(it, color = cores.alert) }
         BotaoPrimario("Salvar", {
             exec.rodar(aoFim = { c.mudou(); aoVoltar() }) {
                 val existente = c.api.pessoas().firstOrNull { it.tipo == "terceiro" && it.nome.equals(nome.trim(), ignoreCase = true) }
                 if (existente == null) c.api.criarPessoa(nome.trim(), "terceiro")
                 val id = (existente ?: c.api.pessoas().first { it.tipo == "terceiro" && it.nome.equals(nome.trim(), ignoreCase = true) }).id
-                c.api.criarDivida(id, forma, v!!, desc.trim().ifBlank { null }, parcelas.toIntOrNull())
+                c.api.criarDivida(id, forma, v!!, desc.trim().ifBlank { null }, parcelas.toIntOrNull(), dono, origem, if (cai) vence else null)
             }
         }, habilitado = nome.isNotBlank() && v != null && v > 0 && !exec.ocupado)
     }

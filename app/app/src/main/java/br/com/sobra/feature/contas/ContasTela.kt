@@ -62,6 +62,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
     val exec = rememberExecutor()
     var filtro by remember { mutableStateOf("Todas") }
     var editando by remember { mutableStateOf<ContaMes?>(null) }
+    var pagandoDivida by remember { mutableStateOf<br.com.sobra.core.net.DividaDoMes?>(null) }
     var confirmarGerar by remember { mutableStateOf(false) }
     var resultado by remember { mutableStateOf<GerarResposta?>(null) }
     val proximo = Competencia.proximo(mes)
@@ -78,7 +79,21 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
             val parcelas = if (filtro == "Todas" || filtro == "Parceladas") r.parcelas else emptyList()
             val aPagar = contas.filter { it.status != "paga" }.sumOf { it.valor } + parcelas.filter { it.status != "paga" }.sumOf { it.valor }
             val abertas = contas.count { it.status != "paga" } + parcelas.count { it.status != "paga" }
-            if (contas.isEmpty() && parcelas.isEmpty()) {
+            if (r.dividas.isNotEmpty() && (filtro == "Todas" || filtro == "Dívidas")) {
+                Rotulo("Dívidas que caem neste mês (saem do saldo de quem paga)")
+                Grupo {
+                    r.dividas.forEach { d ->
+                        Linha(
+                            titulo = d.pessoa,
+                            subtitulo = listOfNotNull(d.descricao, d.origem?.let { "de ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "paga: ela" else "paga: eu").joinToString(" · "),
+                            icone = Icones.Pessoa, tag = if (d.saldo == 0L) "Pago" else null,
+                            valor = Money.format(if (d.saldo == 0L) d.total else d.saldo),
+                            aoTocar = if (d.saldo > 0) ({ pagandoDivida = d }) else null,
+                        )
+                    }
+                }
+            }
+            if (contas.isEmpty() && parcelas.isEmpty() && r.dividas.isEmpty()) {
                 Vazio("Nenhuma conta", "Neste mês não há contas nesse filtro. Use o botão abaixo no mês anterior para gerar este.")
             } else {
                 Cartao {
@@ -138,6 +153,16 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
             },
             confirmButton = { TextButton(onClick = { val d = r.destino; resultado = null; aoMudarMes(d) }) { Text("Ver o mês") } },
             dismissButton = { TextButton(onClick = { resultado = null }) { Text("Fechar") } },
+        )
+    }
+    pagandoDivida?.let { d ->
+        AlertDialog(
+            onDismissRequest = { pagandoDivida = null },
+            containerColor = cores.surface,
+            title = { Text("Pagar ${d.pessoa}?", color = cores.ink) },
+            text = { Text("Registra o pagamento de ${Money.format(d.saldo)} e zera esta dívida.", color = cores.ink) },
+            confirmButton = { TextButton(onClick = { pagandoDivida = null; exec.rodar(aoFim = { c.mudou() }) { c.api.pagarDivida(d.id, d.saldo, Competencia.hoje(), java.util.UUID.randomUUID().toString()) } }) { Text("Pagar") } },
+            dismissButton = { TextButton(onClick = { pagandoDivida = null }) { Text("Cancelar") } },
         )
     }
     editando?.let { ct ->
