@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -45,6 +46,8 @@ fun LoginTela(c: AppContainer) {
     val escopo = rememberCoroutineScope()
     var entrando by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<String?>(null) }
+    var email by remember { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
 
     fun entrar(silencioso: Boolean) {
         entrando = true; erro = null
@@ -62,7 +65,7 @@ fun LoginTela(c: AppContainer) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(cores.bg).padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+    Column(Modifier.fillMaxSize().background(cores.bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(cores.primary), contentAlignment = Alignment.Center) {
                 Text("S", color = cores.onPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -85,6 +88,19 @@ fun LoginTela(c: AppContainer) {
                 }
             }
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).height(1.dp).background(cores.line))
+            Text("ou", color = cores.muted, fontSize = 14.sp)
+            Box(Modifier.weight(1f).height(1.dp).background(cores.line))
+        }
+        br.com.sobra.core.ui.CampoTexto(email, { email = it }, "E-mail")
+        br.com.sobra.core.ui.CampoTexto(senha, { senha = it }, "Senha", senha = true)
+        Button(
+            onClick = { erro = "Este app não tem senha. Entre com o Google." },
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = cores.primary, contentColor = cores.onPrimary),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+        ) { Text("Entrar", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         erro?.let { Text(it, color = cores.alert) }
         Text("Só o e-mail autorizado do casal entra. Sem senha para vazar.", color = cores.muted, fontSize = 14.sp)
     }
