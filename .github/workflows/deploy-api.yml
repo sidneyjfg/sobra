@@ -40,3 +40,11 @@ jobs:
             -H "Authorization: Bearer $SHARD_TOKEN" -F "project=@$RUNNER_TEMP/api.zip")
           echo "HTTP $code"; cat resp.json; echo
           [ "$code" = "200" ]
+      - name: Reiniciar o app (garante que a versão nova está no ar)
+        env:
+          SHARD_TOKEN: ${{ secrets.SHARD_CLOUD_API_KEY }}
+          APP_ID: ${{ vars.SHARD_CLOUD_APP_ID }}
+        run: |
+          curl -sS -X POST "https://shardcloud.app/api/apps/$APP_ID/status" \
+            -H "Authorization: Bearer $SHARD_TOKEN" -H "Content-Type: application/json" \
+            -d '{"status":"restart"}' -w '\nHTTP %{http_code}\n' || true

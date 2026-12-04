@@ -6,6 +6,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +47,7 @@ import br.com.sobra.core.ui.carregador
 import br.com.sobra.core.ui.cores
 import br.com.sobra.core.ui.rememberExecutor
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit) {
     val pote = carregador(mes to recarga) { c.api.pote(mes) }
@@ -117,7 +120,7 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
         val aPagar = contas.dados?.let { d ->
             d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (aPagar != null) AtalhoChip("A pagar", Money.formatInteiro(aPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) }
             vales.dados?.let { v -> AtalhoChip("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) } }
             dividas.dados?.let { d -> AtalhoChip("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) } }

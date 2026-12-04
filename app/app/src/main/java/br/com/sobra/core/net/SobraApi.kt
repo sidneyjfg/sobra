@@ -202,6 +202,11 @@ class SobraApi(
         enviar("POST", "/schedules", objeto { put("alvo", "income"); put("refId", pessoaId); put("rotulo", rotulo); put("diaDoMes", dia) })
     }
 
+    suspend fun editarLembrete(agendaId: String, rotulo: String, dia: Int, pessoaId: String) {
+        enviar("PATCH", "/schedules/$agendaId", objeto { put("rotulo", rotulo); put("diaDoMes", dia); put("refId", pessoaId) })
+    }
+    suspend fun apagarLembrete(agendaId: String) { enviar("DELETE", "/schedules/$agendaId") }
+
     // --- notificações capturadas
     suspend fun capturas(): List<Captura> = get("/notifications/captures", ListSerializer(Captura.serializer()))
     suspend fun apagarCaptura(id: String) { enviar("DELETE", "/notifications/captures/$id") }

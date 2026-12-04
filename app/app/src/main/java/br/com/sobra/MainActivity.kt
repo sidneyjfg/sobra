@@ -1,7 +1,6 @@
 package br.com.sobra
 
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -71,8 +70,6 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Bloqueia print e a miniatura em "apps recentes": o app mostra dinheiro.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         val container = (application as SobraApp).container
         setContent {
             val escolha by container.escuro.collectAsStateWithLifecycle()

@@ -103,7 +103,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class Vale(val id: String, val nome: String, val saldo: Long = 0)
 @Serializable data class MovimentoVale(val id: String, val tipo: String, val valor: Long, val onde: String? = null, val data: String = "")
 @Serializable data class Meta(val id: String, val nome: String, val alvo: Long, val guardado: Long = 0, val falta: Long = 0)
-@Serializable data class Ocorrencia(val id: String, val rotulo: String, val alvo: String = "income", val diaDoMes: Int = 1, val informadoEm: String? = null)
+@Serializable data class Ocorrencia(val id: String, val agendaId: String = "", val refId: String? = null, val rotulo: String, val alvo: String = "income", val diaDoMes: Int = 1, val informadoEm: String? = null)
 @Serializable data class Captura(
     val id: String, val app: String? = null, val texto: String = "", val valor: Long? = null,
     val estabelecimento: String? = null, val recebidoEm: String = "", val status: String = "",
