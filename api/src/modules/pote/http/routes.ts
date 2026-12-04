@@ -10,11 +10,11 @@ export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
     db.query<{ pessoa: Pessoa; valor: number }>(
       `select p.tipo as pessoa, i.valor from incomes i join people p on p.id = i.person_id
        where i.competencia = $1 and i.deleted_at is null and p.tipo in ('eu','ela')`, [mes]),
-    db.query<{ valor: number; estimada: boolean }>(
-      `select bi.valor, bi.estimada from bill_instances bi join bills b on b.id = bi.bill_id
+    db.query<{ valor: number; estimada: boolean; dono: 'casa' | 'eu' | 'ela' }>(
+      `select bi.valor, bi.estimada, b.dono from bill_instances bi join bills b on b.id = bi.bill_id
          where bi.competencia = $1 and b.deleted_at is null
        union all
-       select i.valor, false from installments i join installment_plans p on p.id = i.plan_id
+       select i.valor, false, 'casa' from installments i join installment_plans p on p.id = i.plan_id
          where i.competencia = $1 and p.deleted_at is null`, [mes]),
     db.query<any>(
       `select valor, dono, status, to_char(data,'YYYY-MM-DD') as data, competencia from transactions
@@ -27,7 +27,7 @@ export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
   return calcularPote({
     competencia: mes,
     entradas: ent.rows.map((r) => ({ pessoa: r.pessoa, valor: n(r.valor) })),
-    contas: contas.rows.map((r) => ({ valor: n(r.valor), estimada: r.estimada })),
+    contas: contas.rows.map((r) => ({ valor: n(r.valor), estimada: r.estimada, dono: r.dono })),
     transacoes: tx.rows.map((r) => ({ ...r, valor: n(r.valor) })),
     metasEu: n(metas.rows[0]?.s ?? 0),
     deficitAnterior: n(def.rows[0]?.d ?? 0),

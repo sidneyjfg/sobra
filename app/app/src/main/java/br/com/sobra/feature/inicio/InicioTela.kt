@@ -202,7 +202,8 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContain
         val contas = carregador(mes) { c.api.contas(mes) }
         val parte = if (quem == "eu") pote.saldos.eu else pote.saldos.ela
         val dividasTotal = if (quem == "eu") pote.dividasDoMes.eu else pote.dividasDoMes.ela
-        val outros = parte - valor - dividasTotal
+        val pessoaisTotal = if (quem == "eu") pote.contasPessoais.eu else pote.contasPessoais.ela
+        val outros = parte - valor - dividasTotal - pessoaisTotal
         AlertDialog(
             onDismissRequest = { aberto = false },
             containerColor = cores.surface,
@@ -214,6 +215,7 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContain
                     contas.dados?.dividas.orEmpty().filter { it.dono == quem }.forEach { d ->
                         LinhaValor("− ${d.pessoa}${d.descricao?.let { " ($it)" } ?: ""}", -d.total)
                     }
+                    contas.dados?.contas.orEmpty().filter { it.dono == quem }.forEach { ct -> LinhaValor("− ${ct.nome}", -ct.valor) }
                     if (outros != 0L) LinhaValor("− Metas e gastos pessoais", -outros)
                     LinhaValor("Sobra para gastar", valor, negrito = true)
                     Rotulo("Dívidas e gastos pessoais saem só de quem deve; o Livre da casa não muda.")

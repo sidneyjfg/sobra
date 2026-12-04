@@ -76,4 +76,24 @@ describe('dívida que cai no mês', () => {
     expect(await lista()).toHaveLength(0);
     expect((await pedir('GET', '/months/2026-12/bills', tk)).json().dividas).toHaveLength(0);
   }, 60000);
+
+  it('conta pessoal sai só do saldo de quem é, não do salário conjunto', async () => {
+    const { pedir, entrar } = await criarApp();
+    const { accessToken: tk } = await entrar();
+    await pedir('POST', '/people', tk, { nome: 'Sid', tipo: 'eu' });
+    await pedir('POST', '/people', tk, { nome: 'Ana', tipo: 'ela' });
+    await pedir('POST', '/incomes', tk, { pessoa: 'eu', tipo: 'salario', valor: 300000, competencia: '2026-12', recebidoEm: '2026-12-05' });
+    await pedir('POST', '/incomes', tk, { pessoa: 'ela', tipo: 'salario', valor: 300000, competencia: '2026-12', recebidoEm: '2026-12-05' });
+    await pedir('POST', '/bills', tk, { nome: 'Luz', valorPadrao: 20000, tipo: 'fixa', variavel: false, diaVenc: 10, dono: 'casa', inicio: '2026-12' });
+    const cel = (await pedir('POST', '/bills', tk, { nome: 'celular Sid', valorPadrao: 18000, tipo: 'fixa', variavel: false, diaVenc: 10, dono: 'casa', inicio: '2026-12' })).json();
+    const antes = (await pedir('GET', '/months/2026-12/pote', tk)).json().pote;
+    expect(antes.contas).toBe(38000);
+    expect((await pedir('PATCH', `/bills/${cel.id}`, tk, { dono: 'eu' })).statusCode).toBe(200);
+    const depois = (await pedir('GET', '/months/2026-12/pote', tk)).json().pote;
+    expect(depois.contas).toBe(20000);
+    expect(depois.livreReal).toBe(antes.livreReal + 18000);
+    expect(depois.contasPessoais).toEqual({ eu: 18000, ela: 0 });
+    expect(depois.saldosPessoais.eu).toBe(depois.saldos.eu - 18000);
+    expect(depois.saldosPessoais.ela).toBe(depois.saldos.ela);
+  }, 60000);
 });

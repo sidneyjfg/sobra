@@ -18,6 +18,8 @@ export interface ContaMes {
   valor: number;
   /** true quando o valor ainda não foi informado e estamos usando o valor padrão. */
   estimada?: boolean;
+  /** De quem é a conta. 'casa' (padrão) sai do salário conjunto; 'eu'/'ela' saem só do saldo pessoal. */
+  dono?: Dono;
 }
 
 export interface Transacao {
@@ -64,6 +66,7 @@ export interface SaidaPote {
   /** Saldo depois de metas e gastos pessoais. Pode ficar negativo. */
   saldosPessoais: { eu: number; ela: number };
   dividasDoMes: { eu: number; ela: number };
+  contasPessoais: { eu: number; ela: number };
   deficitParaProximo: number;
   /** Déficit que vai para o próximo mês mais as compras de cartão que vencem nele. */
   comprometidoProximo: number;
@@ -92,8 +95,10 @@ export function calcularPote(i: EntradaPote): SaidaPote {
   const M = i.competencia;
   const N = proximoMes(M);
   const entradas = soma(i.entradas.map((e) => e.valor));
-  const contas = soma(i.contas.map((c) => c.valor));
-  const contasEstimadas = i.contas.some((c) => c.estimada);
+  const doDono = (d: Dono) => i.contas.filter((c) => (c.dono ?? 'casa') === d);
+  const contasPessoais = { eu: soma(doDono('eu').map((c) => c.valor)), ela: soma(doDono('ela').map((c) => c.valor)) };
+  const contas = soma(doDono('casa').map((c) => c.valor));
+  const contasEstimadas = doDono('casa').some((c) => c.estimada);
   const sobra = entradas - contas;
 
   const doMes = i.transacoes.filter((t) => t.competencia === M);
@@ -114,8 +119,8 @@ export function calcularPote(i: EntradaPote): SaidaPote {
 
   const saldos = dividir(livreReal, i.entradas, i.divisao);
   const saldosPessoais = {
-    eu: saldos.eu - i.metasEu - gastosPessoais('eu') - (i.dividasDoMes?.eu ?? 0),
-    ela: saldos.ela - gastosPessoais('ela') - (i.dividasDoMes?.ela ?? 0),
+    eu: saldos.eu - i.metasEu - gastosPessoais('eu') - (i.dividasDoMes?.eu ?? 0) - contasPessoais.eu,
+    ela: saldos.ela - gastosPessoais('ela') - (i.dividasDoMes?.ela ?? 0) - contasPessoais.ela,
   };
 
   const cartoesProximo = soma(
@@ -137,6 +142,7 @@ export function calcularPote(i: EntradaPote): SaidaPote {
     saldos,
     saldosPessoais,
     dividasDoMes: i.dividasDoMes ?? { eu: 0, ela: 0 },
+    contasPessoais,
     deficitParaProximo: falta,
     comprometidoProximo: falta + cartoesProximo,
   };

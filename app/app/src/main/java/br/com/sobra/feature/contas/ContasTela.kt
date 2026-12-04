@@ -1,6 +1,7 @@
 package br.com.sobra.feature.contas
 
 import androidx.compose.material3.AlertDialog
+import br.com.sobra.core.ui.Segmentado
 import br.com.sobra.core.ui.CampoTexto
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
@@ -109,7 +110,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                     contas.forEach { ct ->
                         Linha(
                             titulo = ct.nome,
-                            subtitulo = "${ct.tipo.replaceFirstChar { it.uppercase() }} · dia ${ct.diaVenc}",
+                            subtitulo = "${ct.tipo.replaceFirstChar { it.uppercase() }} · dia ${ct.diaVenc}" + when (ct.dono) { "eu" -> " · minha"; "ela" -> " · dela"; else -> "" },
                             icone = iconeDe(ct.nome, ct.tipo),
                             tag = when (ct.status) { "paga" -> "Pago"; "falta_valor" -> "Falta valor"; else -> null },
                             tagAlerta = ct.status == "falta_valor",
@@ -172,6 +173,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
         var valor by remember(ct.id) { mutableStateOf(if (ct.valor > 0) Money.format(ct.valor).removePrefix("R$ ") else "") }
         var nome by remember(ct.id) { mutableStateOf(ct.nome) }
         var confirmaApagar by remember(ct.id) { mutableStateOf(false) }
+        var donoConta by remember(ct.id) { mutableStateOf(ct.dono) }
         AlertDialog(
             onDismissRequest = { editando = null },
             containerColor = cores.surface,
@@ -180,6 +182,9 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampoTexto(nome, { nome = it }, "Nome da conta")
                     CampoDinheiro(valor, { valor = it }, "Valor deste mês")
+                    Rotulo("De quem é esta conta")
+                    Segmentado(listOf("casa" to "Da casa", "eu" to "Minha", "ela" to "Dela"), donoConta, { donoConta = it })
+                    if (donoConta != "casa") Rotulo("Conta pessoal: sai só do saldo de quem é, não do salário conjunto.")
                     if (confirmaApagar) {
                         Text("Apagar \"${ct.nome}\" de todos os meses? Não dá para desfazer pelo app.", color = cores.alert)
                         TextButton(onClick = { editando = null; exec.rodar(aoFim = { c.mudou() }) { c.api.apagarConta(ct.billId) } }) { Text("Sim, apagar a conta", color = cores.alert) }
@@ -194,7 +199,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                     val novoNome = nome.trim()
                     editando = null
                     exec.rodar(aoFim = { c.mudou() }) {
-                        if (novoNome.isNotEmpty() && novoNome != ct.nome) c.api.renomearConta(ct.billId, novoNome)
+                        if ((novoNome.isNotEmpty() && novoNome != ct.nome) || donoConta != ct.dono) c.api.editarConta(ct.billId, novoNome.ifEmpty { ct.nome }, donoConta)
                         if (v != null) c.api.informarValor(ct.id, v)
                     }
                 }) { Text("Salvar") }

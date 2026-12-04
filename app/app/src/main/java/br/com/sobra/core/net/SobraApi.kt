@@ -222,7 +222,7 @@ class SobraApi(
 
     suspend fun limparTudo() { enviar("POST", "/admin/limpar-tudo", objeto { put("confirmacao", "LIMPAR TUDO") }) }
     suspend fun apagarEntrada(id: String) { enviar("DELETE", "/incomes/$id") }
-    suspend fun renomearConta(billId: String, nome: String) { enviar("PATCH", "/bills/$billId", objeto { put("nome", nome) }) }
+    suspend fun editarConta(billId: String, nome: String, dono: String) { enviar("PATCH", "/bills/$billId", objeto { put("nome", nome); put("dono", dono) }) }
     suspend fun apagarConta(billId: String) { enviar("DELETE", "/bills/$billId") }
 
     // --- importação da planilha
