@@ -2,9 +2,6 @@
 # Se falhar, publica o log na branch ci-log (para eu ler o erro sem abrir o GitHub).
 name: Android CI
 on:
-  push:
-    branches: [main]
-    paths: ['app/**', '.github/workflows/android-ci.yml']
   pull_request:
     paths: ['app/**']
 permissions:
@@ -29,7 +26,7 @@ jobs:
           name: Sobra-debug
           path: app/app/build/outputs/apk/debug/app-debug.apk
       - name: Publicar log da falha
-        if: failure() && github.event_name == 'push'
+        if: failure() && false
         run: |
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git checkout --orphan ci-log
