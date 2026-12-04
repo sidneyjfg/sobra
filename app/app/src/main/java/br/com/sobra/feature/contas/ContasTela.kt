@@ -2,6 +2,7 @@ package br.com.sobra.feature.contas
 
 import androidx.compose.material3.AlertDialog
 import br.com.sobra.core.ui.CampoTexto
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
