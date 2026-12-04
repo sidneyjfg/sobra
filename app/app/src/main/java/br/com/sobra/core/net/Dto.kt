@@ -49,7 +49,7 @@ import kotlinx.serialization.Serializable
     val valor: Long,
     val status: String = "aberta",
 )
-@Serializable data class ContasResposta(val competencia: String, val contas: List<ContaMes> = emptyList(), val parcelas: List<ParcelaDoMes> = emptyList())
+@Serializable data class ContasResposta(val competencia: String, val contas: List<ContaMes> = emptyList(), val parcelas: List<ParcelaDoMes> = emptyList(), val dividas: List<DividaDoMes> = emptyList())
 
 @Serializable data class ContaCriada(val nome: String? = null, val valor: Long = 0, val estimada: Boolean = false, val status: String = "aberta")
 @Serializable data class ResumoParcela(val planoId: String, val descricao: String, val numero: Int, val total: Int, val restantes: Int = 0, val valor: Long, val ultima: Boolean = false, val rotulo: String)
@@ -99,6 +99,11 @@ import kotlinx.serialization.Serializable
 @Serializable data class Divida(
     val id: String, val pessoaId: String, val pessoa: String, val forma: String, val total: Long, val saldo: Long,
     val descricao: String? = null, val parcelas: Int? = null,
+    val dono: String = "eu", val origem: String? = null, val vence: String? = null,
+)
+@Serializable data class DividaDoMes(
+    val id: String, val pessoa: String, val dono: String = "eu", val descricao: String? = null,
+    val origem: String? = null, val vence: String? = null, val total: Long, val saldo: Long,
 )
 @Serializable data class Vale(val id: String, val nome: String, val saldo: Long = 0)
 @Serializable data class MovimentoVale(val id: String, val tipo: String, val valor: Long, val onde: String? = null, val data: String = "")

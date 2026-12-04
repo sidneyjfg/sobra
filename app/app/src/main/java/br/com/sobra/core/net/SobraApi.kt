@@ -164,11 +164,14 @@ class SobraApi(
 
     // --- dívidas
     suspend fun dividas(): List<Divida> = get("/debts", ListSerializer(Divida.serializer()))
-    suspend fun criarDivida(pessoaId: String, forma: String, total: Long, descricao: String?, parcelas: Int?) {
+    suspend fun criarDivida(pessoaId: String, forma: String, total: Long, descricao: String?, parcelas: Int?, dono: String = "eu", origem: String? = null, vence: String? = null) {
         enviar("POST", "/debts", objeto {
             put("pessoaId", pessoaId); put("forma", forma); put("total", total)
             if (!descricao.isNullOrBlank()) put("descricao", descricao)
             if (parcelas != null) put("parcelas", parcelas)
+            put("dono", dono)
+            if (origem != null) put("origem", origem)
+            if (vence != null) put("vence", vence)
         })
     }
     suspend fun pagarDivida(id: String, valor: Long, data: String, clientId: String) {
