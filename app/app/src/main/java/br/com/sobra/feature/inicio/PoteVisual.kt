@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -46,7 +47,7 @@ fun PoteVisual(rotuloTopo: String, valor: Long, linhaA: String, linhaB: String, 
     val liquido = if (vermelho) c.alert else c.primary
 
     Box(modifier.size(250.dp), contentAlignment = Alignment.TopCenter) {
-        Canvas(Modifier.size(250.dp)) {
+        Canvas(Modifier.size(250.dp).shadow(18.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = liquido.copy(alpha = 0.3f), spotColor = liquido.copy(alpha = 0.4f))) {
             val w = size.width
             val r = w / 2f
             val disco = Path().apply { addOval(androidx.compose.ui.geometry.Rect(0f, 0f, w, w)) }

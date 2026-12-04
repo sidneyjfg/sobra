@@ -1,13 +1,13 @@
 package br.com.sobra.feature.inicio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +47,6 @@ import br.com.sobra.core.ui.carregador
 import br.com.sobra.core.ui.cores
 import br.com.sobra.core.ui.rememberExecutor
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit) {
     val pote = carregador(mes to recarga) { c.api.pote(mes) }
@@ -120,17 +119,30 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
         val aPagar = contas.dados?.let { d ->
             d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (aPagar != null) AtalhoChip("A pagar", Money.formatInteiro(aPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) }
-            vales.dados?.let { v -> AtalhoChip("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) } }
-            dividas.dados?.let { d -> AtalhoChip("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) } }
-            metas.dados?.firstOrNull()?.let { m ->
+        val atalhos = buildList<Atalho> {
+            if (aPagar != null) add(Atalho("A pagar", Money.formatInteiro(aPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) })
+            vales.dados?.let { v -> add(Atalho("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) }) }
+            dividas.dados?.let { d -> add(Atalho("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) }) }
+            metas.dados.orEmpty().forEach { m ->
                 val pct = if (m.alvo > 0) (m.guardado * 100 / m.alvo) else 0
-                AtalhoChip(m.nome, "$pct%", cores.secondary) { ir(Destino.Metas) }
+                add(Atalho(m.nome, "$pct%", cores.secondary) { ir(Destino.Metas) })
+            }
+        }
+        // 3 por linha, todos do mesmo tamanho; os que sobram ficam centralizados na linha de baixo
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val largura = (maxWidth - 12.dp) / 3
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                atalhos.chunked(3).forEach { linha ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                        linha.forEach { AtalhoChip(it, Modifier.width(largura)) }
+                    }
+                }
             }
         }
     }
 }
+
+private data class Atalho(val rotulo: String, val valor: String, val cor: androidx.compose.ui.graphics.Color, val aoTocar: () -> Unit)
 
 private fun Modifier.heightIn44() = this.then(Modifier.height(44.dp))
 
@@ -138,7 +150,9 @@ private fun Modifier.heightIn44() = this.then(Modifier.height(44.dp))
 private fun PoteBloco(p: Pote) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         when (p.estado) {
-            "vazio" -> Cartao { Text("Mês novo. Lance o salário (botão +) para o Pote aparecer.", color = cores.ink) }
+            "vazio" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
+            }
             "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.sobra)} de sobra", 0.2f, true)
             else -> {
                 val nivel = if (p.sobra > 0) (p.livreReal.toFloat() / p.sobra.toFloat()) else 0.1f
@@ -157,13 +171,14 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.AtalhoChip(rotulo: String, valor: String, corValor: androidx.compose.ui.graphics.Color, aoTocar: () -> Unit) {
+private fun AtalhoChip(a: Atalho, modifier: Modifier) {
     Row(
-        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(cores.surface).clickable(onClick = aoTocar).padding(horizontal = 6.dp),
+        modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(cores.surface).border(1.dp, cores.line, RoundedCornerShape(22.dp))
+            .clickable(onClick = a.aoTocar).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        Text(rotulo, color = cores.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(valor, color = corValor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(a.rotulo, color = cores.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(a.valor, color = a.cor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

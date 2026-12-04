@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -71,9 +74,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as SobraApp).container
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
         setContent {
             val escolha by container.escuro.collectAsStateWithLifecycle()
-            SobraTheme(escuro = escolha ?: isSystemInDarkTheme()) { Raiz(container) }
+            val escuro = escolha ?: isSystemInDarkTheme()
+            androidx.compose.runtime.SideEffect {
+                val ctl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                ctl.isAppearanceLightStatusBars = !escuro
+                ctl.isAppearanceLightNavigationBars = !escuro
+            }
+            SobraTheme(escuro = escuro) { Raiz(container) }
         }
     }
 }
@@ -131,7 +144,7 @@ private fun Principal(c: AppContainer) {
     fun voltar() { if (pilha.isNotEmpty()) pilha.removeAt(pilha.lastIndex) }
     val mudarMes: (String) -> Unit = { c.mes.value = it }
 
-    Column(Modifier.fillMaxSize().background(cores.bg).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(cores.bg).statusBarsPadding().imePadding()) {
         Box(Modifier.weight(1f)) {
             when (topo) {
                 null -> when (aba) {
@@ -171,7 +184,9 @@ private fun BarraInferior(atual: Aba, temNova: Boolean, aoEscolher: (Aba) -> Uni
         ItemBarra("Início", Icones.Casa, atual == Aba.Inicio) { aoEscolher(Aba.Inicio) }
         ItemBarra("Contas", Icones.Calendario, atual == Aba.Contas) { aoEscolher(Aba.Contas) }
         Box(
-            Modifier.offset(y = (-14).dp).size(56.dp).clip(CircleShape).background(cores.primary).clickable(onClick = aoMais),
+            Modifier.offset(y = (-14).dp)
+                .shadow(14.dp, CircleShape, ambientColor = cores.primary.copy(alpha = 0.35f), spotColor = cores.primary.copy(alpha = 0.55f))
+                .border(4.dp, cores.bg, CircleShape).size(64.dp).clip(CircleShape).background(cores.primary).clickable(onClick = aoMais),
             contentAlignment = Alignment.Center,
         ) { Icon(Icones.Mais, contentDescription = "Lançar", tint = cores.onPrimary, modifier = Modifier.size(28.dp)) }
         ItemBarra("Dívidas", Icones.Troca, atual == Aba.Dividas) { aoEscolher(Aba.Dividas) }
