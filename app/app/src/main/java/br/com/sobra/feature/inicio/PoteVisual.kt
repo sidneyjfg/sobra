@@ -37,10 +37,10 @@ import br.com.sobra.core.ui.cores
 @Composable
 fun PoteVisual(rotuloTopo: String, valor: Long, linhaA: String, linhaB: String, nivel: Float, vermelho: Boolean, modifier: Modifier = Modifier) {
     val c = cores
-    val sobe = remember { Animatable(nivel.coerceIn(0.08f, 0.95f)) }
+    val sobe = remember { Animatable(nivel.coerceIn(0.03f, 0.97f)) }
     val subida = remember { Animatable(0f) }
     LaunchedEffect(Unit) { subida.animateTo(1f, tween(1800, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))) }
-    LaunchedEffect(nivel) { sobe.animateTo(nivel.coerceIn(0.08f, 0.95f), tween(800)) }
+    LaunchedEffect(nivel) { sobe.animateTo(nivel.coerceIn(0.03f, 0.97f), tween(800)) }
     val t = rememberInfiniteTransition(label = "ondas")
     val giro1 by t.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "g1")
     val giro2 by t.animateFloat(360f, 0f, infiniteRepeatable(tween(13000, easing = LinearEasing), RepeatMode.Restart), label = "g2")

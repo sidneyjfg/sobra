@@ -173,13 +173,13 @@ private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "")
                 if (base > 0) {
                     val est = base - p.contas - p.comprometido.total - (anterior?.gastosCasa ?: 0L)
                     val sobraEst = (base - p.contas).coerceAtLeast(1L)
-                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Pelo salário de $mesAnterior", "lance o salário do mês no botão +", (est.toFloat() / sobraEst).coerceIn(0.1f, 0.95f), est < 0)
+                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Pelo salário de $mesAnterior", "lance o salário do mês no botão +", (est.toFloat() / base.toFloat()).coerceIn(0f, 1f), est < 0)
                 } else PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
             }
-            "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.sobra)} de sobra", 0.2f, true)
+            "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.entradas)} de salários", 0.04f, true)
             else -> {
-                val nivel = if (p.sobra > 0) (p.livreReal.toFloat() / p.sobra.toFloat()) else 0.1f
-                PoteVisual("Livre", p.livreReal, "${Money.formatInteiro(p.comprometido.total + p.gastosCasa)} comprometido", "de ${Money.formatInteiro(p.sobra)} de sobra", nivel, false)
+                val nivel = if (p.entradas > 0) (p.livreReal.toFloat() / p.entradas.toFloat()).coerceIn(0f, 1f) else 0f
+                PoteVisual("Livre", p.livreReal, "${Money.formatInteiro(p.comprometido.total + p.gastosCasa)} comprometido", "de ${Money.formatInteiro(p.entradas)} de salários", nivel, false)
             }
         }
     }
