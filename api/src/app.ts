@@ -22,6 +22,7 @@ import { configRoutes } from './modules/config/http/routes';
 import { avisosRoutes } from './modules/avisos/http/routes';
 import { notificacoesRoutes } from './modules/notificacoes/http/routes';
 import type { Cofre } from './shared/cripto';
+import { importacaoRoutes } from './modules/importacao/http/routes';
 import { fechamentoRoutes } from './modules/fechamento/http/routes';
 
 export interface Deps {
@@ -85,6 +86,7 @@ export async function buildApp(d: Deps) {
     await priv.register(configRoutes(d.db));
     await priv.register(fechamentoRoutes(d.db));
     await priv.register(avisosRoutes(d.db));
+    await priv.register(importacaoRoutes(d.db));
     await priv.register(notificacoesRoutes(d.db, d.cofre));
   });
   return app;

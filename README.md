@@ -124,14 +124,18 @@ git clone https://github.com/sidneyjfg/sobra.git
 cd sobra/api
 cp .env.example .env     # preencha com os seus valores; o .env nunca é versionado
 npm install
-npm test                 # roda os testes do motor do Pote
+npm test                 # 65 testes: motor do Pote, parcelas, API e segurança
+npm run dev              # sobe a API (lê o .env)
 ```
+
+Na primeira subida a API cria as tabelas sozinha. O contrato das rotas está em [`docs/openapi.yaml`](docs/openapi.yaml) e o passo a passo de segurança em [`docs/seguranca.md`](docs/seguranca.md).
 
 ## Segurança
 
 - Nenhuma credencial é versionada. Use `.env` (ignorado pelo Git) e consulte `api/.env.example` para ver as variáveis.
 - Arquivos como `google-services.json`, chaves de conta de serviço e keystores estão no `.gitignore`.
 - Se alguma chave já foi exposta, revogue e gere outra antes de publicar.
+- Login só com Google (sem senha para vazar), access token de 15 min, refresh que gira com detecção de roubo, dados sensíveis cifrados com AES-256-GCM, consultas parametrizadas e limite de tentativas. Detalhes em [`docs/seguranca.md`](docs/seguranca.md).
 
 ## Estado do projeto
 
@@ -139,10 +143,10 @@ npm test                 # roda os testes do motor do Pote
 - [x] Fluxos e diagramas do backend
 - [x] **Motor do Pote** com 13 testes
 - [x] Esquema do banco (`api/db/schema.sql`, 22 tabelas)
-- [ ] Contrato da API (OpenAPI)
-- [ ] API Fastify
+- [x] Contrato da API (OpenAPI)
+- [x] **API Fastify** (contas, parcelados com juros, Pote, gerar próximo mês, entradas, compras, metas, vales, dívidas, categorias, agenda com lembretes, notificações, importação, segurança)
 - [ ] App Android
-- [ ] Importação da planilha atual
+- [x] Importação da planilha atual (prévia + confirmar)
 
 ## Documentação
 

@@ -7,7 +7,12 @@ import { criarCofre } from './shared/cripto';
 import { pushFcm, pushNenhum } from './infra/push';
 import { rodarLembretes } from './modules/avisos/domain/lembretes';
 
-const cfg = lerConfig();
+let cfg: ReturnType<typeof lerConfig>;
+try { cfg = lerConfig(); } catch (e: any) {
+  const faltas = e?.issues ? e.issues.map((i: any) => `${i.path.join('.')}: ${i.message}`) : [String(e?.message ?? e)];
+  console.error('Configuração inválida (veja api/.env.example):\n- ' + faltas.join('\n- '));
+  process.exit(1);
+}
 const db = pgDb(cfg.databaseUrl, cfg.databaseSsl);
 const estado = await iniciarBanco(db);
 const app = await buildApp({
