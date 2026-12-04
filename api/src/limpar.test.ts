@@ -55,4 +55,25 @@ describe('dívida que cai no mês', () => {
     await pedir('PATCH', `/debts/${d.id}`, tk, { vence: null });
     expect((await pedir('GET', '/months/2026-12/pote', tk)).json().pote.saldosPessoais.eu).toBe(antes);
   }, 60000);
+
+  it('editar dívida paga, reabrir e apagar sem duplicar', async () => {
+    const { pedir, entrar } = await criarApp();
+    const { accessToken: tk } = await entrar();
+    await pedir('POST', '/people', tk, { nome: 'Sid', tipo: 'eu' });
+    await pedir('POST', '/people', tk, { nome: 'Ana', tipo: 'ela' });
+    const pai = (await pedir('POST', '/people', tk, { nome: 'Pai', tipo: 'terceiro' })).json();
+    const d = (await pedir('POST', '/debts', tk, { pessoaId: pai.id, forma: 'pix', total: 10000, vence: '2026-12' })).json();
+    await pedir('POST', `/debts/${d.id}/payments`, tk, { valor: 10000, data: '2026-12-05' });
+    const lista = async () => (await pedir('GET', '/debts', tk)).json();
+    expect((await lista())[0].saldo).toBe(0);
+    expect((await pedir('PATCH', `/debts/${d.id}`, tk, { total: 5000 })).statusCode).toBe(409);
+    expect((await pedir('PATCH', `/debts/${d.id}`, tk, { total: 12000, descricao: 'Pai' })).statusCode).toBe(200);
+    expect((await lista())[0]).toMatchObject({ total: 12000, saldo: 2000, descricao: 'Pai' });
+    expect((await pedir('POST', `/debts/${d.id}/reopen`, tk)).statusCode).toBe(200);
+    expect((await lista())[0]).toMatchObject({ total: 12000, saldo: 12000 });
+    expect(await lista()).toHaveLength(1);
+    expect((await pedir('DELETE', `/debts/${d.id}`, tk)).statusCode).toBe(204);
+    expect(await lista()).toHaveLength(0);
+    expect((await pedir('GET', '/months/2026-12/bills', tk)).json().dividas).toHaveLength(0);
+  }, 60000);
 });

@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,47 +63,58 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
         exec.aviso?.let { Text(it, color = cores.alert) }
         CargaView(dados.carga, aoTentarDeNovo = dados.recarregar) { lista ->
             val abertas = lista.filter { it.saldo > 0 }
-            if (abertas.isEmpty()) {
+            val pagas = lista.filter { it.saldo == 0L }
+            if (lista.isEmpty()) {
                 Vazio("Sem dívidas", "Quando você dever alguém (pai, mãe...), cadastre aqui com o botão +.")
             } else {
                 Cartao {
                     Rotulo("Você deve")
                     Text(Money.formatInteiro(abertas.sumOf { it.saldo }), color = cores.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
-                Grupo {
+                fun sub(d: Divida) = listOfNotNull(d.descricao, d.parcelas?.let { "$it parcelas" }, d.origem?.let { "de ${Competencia.rotulo(it)}" }, d.vence?.let { "cai em ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "dela" else null).joinToString(" · ").ifBlank { null }
+                if (abertas.isNotEmpty()) Grupo {
                     abertas.forEach { d ->
-                        Linha(
-                            titulo = d.pessoa,
-                            subtitulo = listOfNotNull(d.descricao, d.parcelas?.let { "$it parcelas" }, d.origem?.let { "de ${Competencia.rotulo(it)}" }, d.vence?.let { "cai em ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "dela" else null).joinToString(" · ").ifBlank { null },
-                            icone = Icones.Pessoa, tag = if (d.forma == "cartao") "Cartão" else "Pix",
-                            valor = Money.format(d.saldo), aoTocar = { pagando = d },
-                        )
+                        Linha(titulo = d.pessoa, subtitulo = sub(d), icone = Icones.Pessoa, tag = if (d.forma == "cartao") "Cartão" else "Pix", valor = Money.format(d.saldo), aoTocar = { pagando = d })
                     }
                 }
-                Rotulo("Toque numa dívida para pagar ou editar os meses.")
+                if (pagas.isNotEmpty()) {
+                    Rotulo("Pagas (toque para reabrir, editar ou apagar)")
+                    Grupo {
+                        pagas.forEach { d ->
+                            Linha(titulo = d.pessoa, subtitulo = sub(d), icone = Icones.Pessoa, tag = "Pago", valor = Money.format(d.total), aoTocar = { pagando = d })
+                        }
+                    }
+                }
             }
         }
     }
     pagando?.let { d ->
         var valor by remember(d.id) { mutableStateOf("") }
+        var confirmaApagar by remember(d.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { pagando = null },
             containerColor = cores.surface,
-            title = { Text("Pagar ${d.pessoa}", color = cores.ink) },
-            text = { CampoDinheiro(valor, { valor = it }, "Valor pago (deve ${Money.format(d.saldo)})") },
+            title = { Text(d.pessoa, color = cores.ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (d.saldo > 0) CampoDinheiro(valor, { valor = it }, "Valor pago (deve ${Money.format(d.saldo)})")
+                    else Text("Dívida paga: ${Money.format(d.total)}.", color = cores.ink)
+                    TextButton(onClick = { editandoDivida = d; pagando = null }) { Text("Editar valor, descrição e meses") }
+                    if (d.saldo < d.total) TextButton(onClick = { pagando = null; exec.rodar(aoFim = { c.mudou() }) { c.api.reabrirDivida(d.id) } }) { Text("Reabrir (desfazer os pagamentos)") }
+                    if (confirmaApagar) {
+                        Text("Apagar esta dívida de vez?", color = cores.alert)
+                        TextButton(onClick = { pagando = null; exec.rodar(aoFim = { c.mudou() }) { c.api.apagarDivida(d.id) } }) { Text("Sim, apagar", color = cores.alert) }
+                    } else TextButton(onClick = { confirmaApagar = true }) { Text("Apagar dívida", color = cores.alert) }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
+                if (d.saldo > 0) TextButton(onClick = {
                     val v = Money.parse(valor)
                     pagando = null
                     if (v != null && v > 0) exec.rodar(aoFim = { c.mudou() }) { c.api.pagarDivida(d.id, v, Competencia.hoje(), UUID.randomUUID().toString()) }
-                }) { Text("Registrar") }
+                }) { Text("Registrar pagamento") } else TextButton(onClick = { pagando = null }) { Text("Fechar") }
             },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { editandoDivida = d; pagando = null }) { Text("Editar meses") }
-                    TextButton(onClick = { pagando = null }) { Text("Cancelar") }
-                }
-            },
+            dismissButton = if (d.saldo > 0) ({ TextButton(onClick = { pagando = null }) { Text("Cancelar") } }) else null,
         )
     }
     editandoDivida?.let { d ->
@@ -110,12 +122,18 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
         var origem by remember(d.id) { mutableStateOf(d.origem ?: Competencia.anterior(Competencia.atual())) }
         var cai by remember(d.id) { mutableStateOf(d.vence != null) }
         var vence by remember(d.id) { mutableStateOf(d.vence ?: Competencia.atual()) }
+        var total by remember(d.id) { mutableStateOf(Money.format(d.total).removePrefix("R$ ")) }
+        var desc by remember(d.id) { mutableStateOf(d.descricao.orEmpty()) }
+        var forma by remember(d.id) { mutableStateOf(d.forma) }
         AlertDialog(
             onDismissRequest = { editandoDivida = null },
             containerColor = cores.surface,
             title = { Text("Editar ${d.pessoa}", color = cores.ink) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CampoDinheiro(total, { total = it }, "Valor total")
+                    CampoTexto(desc, { desc = it }, "Descrição")
+                    Segmentado(listOf("cartao" to "Cartão", "pix" to "Pix"), forma, { forma = it })
                     Rotulo("Quem paga")
                     Segmentado(listOf("eu" to "Eu", "ela" to "Ela"), dono, { dono = it })
                     Rotulo("De qual mês é")
@@ -127,8 +145,9 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val t = Money.parse(total)
                     editandoDivida = null
-                    exec.rodar(aoFim = { c.mudou() }) { c.api.ajustarDivida(d.id, dono, origem, if (cai) vence else null) }
+                    if (t != null && t > 0) exec.rodar(aoFim = { c.mudou() }) { c.api.ajustarDivida(d.id, dono, origem, if (cai) vence else null, t, desc.trim().ifBlank { null }, forma) }
                 }) { Text("Salvar") }
             },
             dismissButton = { TextButton(onClick = { editandoDivida = null }) { Text("Cancelar") } },

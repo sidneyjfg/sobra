@@ -174,13 +174,16 @@ class SobraApi(
             if (vence != null) put("vence", vence)
         })
     }
-    suspend fun ajustarDivida(id: String, dono: String, origem: String?, vence: String?) {
+    suspend fun ajustarDivida(id: String, dono: String, origem: String?, vence: String?, total: Long, descricao: String?, forma: String) {
         enviar("PATCH", "/debts/$id", objeto {
-            put("dono", dono)
+            put("dono", dono); put("total", total); put("forma", forma)
+            put("descricao", descricao?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
             put("origem", origem?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
             put("vence", vence?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
         })
     }
+    suspend fun reabrirDivida(id: String) { enviar("POST", "/debts/$id/reopen", objeto { }) }
+    suspend fun apagarDivida(id: String) { enviar("DELETE", "/debts/$id") }
     suspend fun pagarDivida(id: String, valor: Long, data: String, clientId: String) {
         enviar("POST", "/debts/$id/payments", objeto { put("valor", valor); put("data", data); put("clientId", clientId) })
     }

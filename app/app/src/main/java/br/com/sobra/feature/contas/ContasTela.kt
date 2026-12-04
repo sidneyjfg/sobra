@@ -88,7 +88,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                             subtitulo = listOfNotNull(d.descricao, d.origem?.let { "de ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "paga: ela" else "paga: eu").joinToString(" · "),
                             icone = Icones.Pessoa, tag = if (d.saldo == 0L) "Pago" else null,
                             valor = Money.format(if (d.saldo == 0L) d.total else d.saldo),
-                            aoTocar = if (d.saldo > 0) ({ pagandoDivida = d }) else null,
+                            aoTocar = { pagandoDivida = d },
                         )
                     }
                 }
@@ -159,9 +159,12 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
         AlertDialog(
             onDismissRequest = { pagandoDivida = null },
             containerColor = cores.surface,
-            title = { Text("Pagar ${d.pessoa}?", color = cores.ink) },
-            text = { Text("Registra o pagamento de ${Money.format(d.saldo)} e zera esta dívida.", color = cores.ink) },
-            confirmButton = { TextButton(onClick = { pagandoDivida = null; exec.rodar(aoFim = { c.mudou() }) { c.api.pagarDivida(d.id, d.saldo, Competencia.hoje(), java.util.UUID.randomUUID().toString()) } }) { Text("Pagar") } },
+            title = { Text(if (d.saldo > 0) "Pagar ${d.pessoa}?" else "${d.pessoa} (paga)", color = cores.ink) },
+            text = { Text(if (d.saldo > 0) "Registra o pagamento de ${Money.format(d.saldo)} e zera esta dívida." else "Foi marcada como paga. Se foi engano, reabra: nada é duplicado. Para mudar valor ou meses, use a aba Dívidas.", color = cores.ink) },
+            confirmButton = {
+                if (d.saldo > 0) TextButton(onClick = { pagandoDivida = null; exec.rodar(aoFim = { c.mudou() }) { c.api.pagarDivida(d.id, d.saldo, Competencia.hoje(), java.util.UUID.randomUUID().toString()) } }) { Text("Pagar") }
+                else TextButton(onClick = { pagandoDivida = null; exec.rodar(aoFim = { c.mudou() }) { c.api.reabrirDivida(d.id) } }) { Text("Reabrir") }
+            },
             dismissButton = { TextButton(onClick = { pagandoDivida = null }) { Text("Cancelar") } },
         )
     }
