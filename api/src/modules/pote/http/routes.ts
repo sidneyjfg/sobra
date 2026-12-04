@@ -6,7 +6,7 @@ import { mesAnterior } from '../../contas/domain/copiar-fixos';
 
 export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
   const seguinte = proximoMes(mes);
-  const [ent, contas, tx, metas, def, cfg] = await Promise.all([
+  const [ent, contas, tx, metas, def, cfg, divs] = await Promise.all([
     db.query<{ pessoa: Pessoa; valor: number }>(
       `select p.tipo as pessoa, i.valor from incomes i join people p on p.id = i.person_id
        where i.competencia = $1 and i.deleted_at is null and p.tipo in ('eu','ela')`, [mes]),
@@ -22,6 +22,7 @@ export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
     db.query<{ s: number }>(`select coalesce(sum(valor),0) as s from goal_deposits where competencia = $1 and deleted_at is null`, [mes]),
     db.query<{ d: number }>(`select deficit_levado as d from month_closings where competencia = $1`, [mesAnterior(mes)]),
     db.query<{ divisao: Divisao }>(`select divisao from settings where id = 1`),
+    db.query<{ dono: 'eu' | 'ela'; s: number }>(`select dono, sum(total) as s from debts where deleted_at is null and vence = $1 group by dono`, [mes]),
   ]);
   return calcularPote({
     competencia: mes,
@@ -30,6 +31,7 @@ export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
     transacoes: tx.rows.map((r) => ({ ...r, valor: n(r.valor) })),
     metasEu: n(metas.rows[0]?.s ?? 0),
     deficitAnterior: n(def.rows[0]?.d ?? 0),
+    dividasDoMes: { eu: n(divs.rows.find((r) => r.dono === 'eu')?.s ?? 0), ela: n(divs.rows.find((r) => r.dono === 'ela')?.s ?? 0) },
     divisao: cfg.rows[0]?.divisao ?? 'meio',
   });
 }

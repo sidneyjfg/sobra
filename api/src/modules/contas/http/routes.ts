@@ -28,12 +28,16 @@ export const contasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
               to_char(bi.pago_em,'YYYY-MM-DD') as "pagoEm"
        from bill_instances bi join bills b on b.id = bi.bill_id
        where bi.competencia = $1 and b.deleted_at is null order by b.dia_venc, b.nome`, [mes]);
+    const dividas = await db.query<any>(
+      `select d.id, d.descricao, p.nome as pessoa, d.dono, d.origem, d.vence, d.total, d.saldo from debts d join people p on p.id = d.person_id
+       where d.deleted_at is null and d.vence = $1 order by p.nome, d.created_at`, [mes]);
     const { planos, parcelas } = await carregarParcelados(db);
     const doMes = parcelas.filter((p) => p.competencia === mes);
     const porPlano = new Map(planos.map((p) => [p.id, p]));
     return {
       competencia: mes,
       contas: contas.rows.map((r) => ({ ...r, valor: n(r.valor) })),
+      dividas: dividas.rows.map((d) => ({ ...d, total: n(d.total), saldo: n(d.saldo) })),
       parcelas: doMes.filter((p) => porPlano.has(p.planoId)).map((p) => ({
         planoId: p.planoId, descricao: porPlano.get(p.planoId)!.descricao, numero: p.numero,
         total: porPlano.get(p.planoId)!.nParcelas, rotulo: `${p.numero}/${porPlano.get(p.planoId)!.nParcelas}`,

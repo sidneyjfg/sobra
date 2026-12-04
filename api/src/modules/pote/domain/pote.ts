@@ -39,6 +39,8 @@ export interface EntradaPote {
   metasEu: number;
   /** Déficit que o mês anterior deixou para este mês. */
   deficitAnterior: number;
+  /** Dívidas pessoais que caem neste mês: saem do saldo de quem paga (não do Livre da casa). */
+  dividasDoMes?: { eu: number; ela: number };
   divisao: Divisao;
 }
 
@@ -61,6 +63,7 @@ export interface SaidaPote {
   saldos: { eu: number; ela: number };
   /** Saldo depois de metas e gastos pessoais. Pode ficar negativo. */
   saldosPessoais: { eu: number; ela: number };
+  dividasDoMes: { eu: number; ela: number };
   deficitParaProximo: number;
   /** Déficit que vai para o próximo mês mais as compras de cartão que vencem nele. */
   comprometidoProximo: number;
@@ -111,8 +114,8 @@ export function calcularPote(i: EntradaPote): SaidaPote {
 
   const saldos = dividir(livreReal, i.entradas, i.divisao);
   const saldosPessoais = {
-    eu: saldos.eu - i.metasEu - gastosPessoais('eu'),
-    ela: saldos.ela - gastosPessoais('ela'),
+    eu: saldos.eu - i.metasEu - gastosPessoais('eu') - (i.dividasDoMes?.eu ?? 0),
+    ela: saldos.ela - gastosPessoais('ela') - (i.dividasDoMes?.ela ?? 0),
   };
 
   const cartoesProximo = soma(
@@ -133,6 +136,7 @@ export function calcularPote(i: EntradaPote): SaidaPote {
     falta,
     saldos,
     saldosPessoais,
+    dividasDoMes: i.dividasDoMes ?? { eu: 0, ela: 0 },
     deficitParaProximo: falta,
     comprometidoProximo: falta + cartoesProximo,
   };

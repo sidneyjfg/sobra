@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { n, type Db } from '../../../shared/db';
-import { centavos, data, idParams, uuid } from '../../../shared/schemas';
+import { centavos, competencia, data, idParams, uuid } from '../../../shared/schemas';
 import { ErroApp, naoEncontrado } from '../../../shared/erros';
 import { rotaApagar } from '../../../shared/rotas';
 
@@ -10,15 +10,16 @@ const fmt = (d: any) => ({ ...d, total: n(d.total), saldo: n(d.saldo) });
 export const dividasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
   // Dívidas por pessoa (quem te deve ou a quem você deve: terceiros cadastrados em /people).
   app.get('/debts', async () => (await db.query(
-    `select d.id, p.id as "pessoaId", p.nome as pessoa, d.forma, d.total, d.saldo, d.descricao, d.parcelas
+    `select d.id, p.id as "pessoaId", p.nome as pessoa, d.forma, d.total, d.saldo, d.descricao, d.parcelas, d.dono, d.origem, d.vence
      from debts d join people p on p.id = d.person_id where d.deleted_at is null order by p.nome, d.created_at`)).rows.map(fmt));
   app.post('/debts', async (req, rep) => {
-    const b = z.object({ pessoaId: uuid, forma: z.enum(['cartao', 'pix']), total: centavos, descricao: z.string().max(100).optional(), parcelas: z.number().int().min(1).max(120).optional() }).parse(req.body);
+    const b = z.object({ pessoaId: uuid, forma: z.enum(['cartao', 'pix']), total: centavos, descricao: z.string().max(100).optional(), parcelas: z.number().int().min(1).max(120).optional(),
+      dono: z.enum(['eu', 'ela']).default('eu'), origem: competencia.optional(), vence: competencia.optional() }).parse(req.body);
     const p = await db.query(`select 1 from people where id = $1 and deleted_at is null`, [b.pessoaId]);
     if (!p.rows.length) throw naoEncontrado('Pessoa');
     return rep.code(201).send((await db.query(
-      `insert into debts (person_id, forma, total, saldo, descricao, parcelas) values ($1,$2,$3,$3,$4,$5) returning id`,
-      [b.pessoaId, b.forma, b.total, b.descricao ?? null, b.parcelas ?? null])).rows[0]);
+      `insert into debts (person_id, forma, total, saldo, descricao, parcelas, dono, origem, vence) values ($1,$2,$3,$3,$4,$5,$6,$7,$8) returning id`,
+      [b.pessoaId, b.forma, b.total, b.descricao ?? null, b.parcelas ?? null, b.dono, b.origem ?? null, b.vence ?? null])).rows[0]);
   });
   rotaApagar(app, db, '/debts', 'debts', 'Dívida');
   app.post('/debts/:id/payments', async (req, rep) => {
