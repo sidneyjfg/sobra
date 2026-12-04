@@ -50,6 +50,7 @@ import br.com.sobra.core.ui.rememberExecutor
 @Composable
 fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit) {
     val pote = carregador(mes to recarga) { c.api.pote(mes) }
+    val anterior = carregador(mes to recarga) { c.api.pote(br.com.sobra.core.Competencia.anterior(mes)) }
     val pessoas = carregador(recarga) { c.api.pessoas() }
     val compras = carregador(mes to recarga) { c.api.transacoes(mes) }
     val contas = carregador(mes to recarga) { c.api.contas(mes) }
@@ -94,7 +95,7 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
         exec.aviso?.let { Text(it, color = cores.alert) }
 
         CargaView(pote.carga, aoTentarDeNovo = pote.recarregar) { r ->
-            PoteBloco(r.pote)
+            PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f))
                 Box(Modifier.width(18.dp).height(2.dp).background(cores.primary))
@@ -147,11 +148,16 @@ private data class Atalho(val rotulo: String, val valor: String, val cor: androi
 private fun Modifier.heightIn44() = this.then(Modifier.height(44.dp))
 
 @Composable
-private fun PoteBloco(p: Pote) {
+private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "") {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         when (p.estado) {
             "vazio" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
+                val base = anterior?.entradas ?: 0L
+                if (base > 0) {
+                    val est = base - p.contas - p.comprometido.total - (anterior?.gastosCasa ?: 0L)
+                    val sobraEst = (base - p.contas).coerceAtLeast(1L)
+                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Pelo salário de $mesAnterior", "lance o salário do mês no botão +", (est.toFloat() / sobraEst).coerceIn(0.1f, 0.95f), est < 0)
+                } else PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
             }
             "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.sobra)} de sobra", 0.2f, true)
             else -> {
@@ -172,13 +178,13 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier) {
 
 @Composable
 private fun AtalhoChip(a: Atalho, modifier: Modifier) {
-    Row(
-        modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(cores.surface).border(1.dp, cores.line, RoundedCornerShape(22.dp))
-            .clickable(onClick = a.aoTocar).padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    Column(
+        modifier.height(58.dp).clip(RoundedCornerShape(20.dp)).background(cores.surface).border(1.dp, cores.line, RoundedCornerShape(20.dp))
+            .clickable(onClick = a.aoTocar).padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Text(a.rotulo, color = cores.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text(a.valor, color = a.cor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(a.rotulo, color = cores.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(a.valor, color = a.cor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
