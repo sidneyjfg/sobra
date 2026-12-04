@@ -1,6 +1,7 @@
 package br.com.sobra.feature.contas
 
 import androidx.compose.material3.AlertDialog
+import br.com.sobra.core.ui.CampoTexto
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -140,17 +141,34 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
     }
     editando?.let { ct ->
         var valor by remember(ct.id) { mutableStateOf(if (ct.valor > 0) Money.format(ct.valor).removePrefix("R$ ") else "") }
+        var nome by remember(ct.id) { mutableStateOf(ct.nome) }
+        var confirmaApagar by remember(ct.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { editando = null },
             containerColor = cores.surface,
-            title = { Text(ct.nome, color = cores.ink) },
-            text = { CampoDinheiro(valor, { valor = it }, "Valor deste mês") },
+            title = { Text("Editar conta", color = cores.ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CampoTexto(nome, { nome = it }, "Nome da conta")
+                    CampoDinheiro(valor, { valor = it }, "Valor deste mês")
+                    if (confirmaApagar) {
+                        Text("Apagar \"${ct.nome}\" de todos os meses? Não dá para desfazer pelo app.", color = cores.alert)
+                        TextButton(onClick = { editando = null; exec.rodar(aoFim = { c.mudou() }) { c.api.apagarConta(ct.billId) } }) { Text("Sim, apagar a conta", color = cores.alert) }
+                    } else {
+                        TextButton(onClick = { confirmaApagar = true }) { Text("Apagar a conta (todos os meses)", color = cores.alert) }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     val v = Money.parse(valor)
+                    val novoNome = nome.trim()
                     editando = null
-                    if (v != null) exec.rodar(aoFim = { c.mudou() }) { c.api.informarValor(ct.id, v) }
-                }) { Text("Salvar valor") }
+                    exec.rodar(aoFim = { c.mudou() }) {
+                        if (novoNome.isNotEmpty() && novoNome != ct.nome) c.api.renomearConta(ct.billId, novoNome)
+                        if (v != null) c.api.informarValor(ct.id, v)
+                    }
+                }) { Text("Salvar") }
             },
             dismissButton = {
                 Row {
