@@ -85,7 +85,8 @@ export const contasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
       `update bill_instances set
          valor = coalesce($2, valor),
          estimada = case when $2::bigint is not null then false else estimada end,
-         status = case when $3::text is not null then $3
+         status = case when $3::text = 'aberta' and coalesce($2::bigint, valor) = 0 then 'falta_valor'
+                       when $3::text is not null then $3
                        when $2::bigint is not null and status = 'falta_valor' then 'aberta' else status end,
          pago_em = case when $3::text = 'paga' then coalesce($4::date, current_date)
                         when $3::text = 'aberta' then null else pago_em end
