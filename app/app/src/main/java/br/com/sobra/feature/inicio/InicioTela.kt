@@ -120,7 +120,7 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
         val aPagar = contas.dados?.let { d ->
             d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (aPagar != null) AtalhoChip("A pagar", Money.formatInteiro(aPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) }
             vales.dados?.let { v -> AtalhoChip("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) } }
             dividas.dados?.let { d -> AtalhoChip("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) } }
@@ -157,13 +157,13 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun AtalhoChip(rotulo: String, valor: String, corValor: androidx.compose.ui.graphics.Color, aoTocar: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.AtalhoChip(rotulo: String, valor: String, corValor: androidx.compose.ui.graphics.Color, aoTocar: () -> Unit) {
     Row(
-        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(cores.surface).clickable(onClick = aoTocar).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(cores.surface).clickable(onClick = aoTocar).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        Text(rotulo, color = cores.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text(valor, color = corValor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(rotulo, color = cores.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(valor, color = corValor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
