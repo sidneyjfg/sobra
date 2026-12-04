@@ -1,0 +1,40 @@
+# Compila o app, roda os testes e guarda o APK de teste.
+# Se falhar, publica o log na branch ci-log (para eu ler o erro sem abrir o GitHub).
+name: Android CI
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/android-ci.yml']
+  pull_request:
+    paths: ['app/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Compilar e testar
+        working-directory: app
+        env:
+          SOBRA_API_URL: ${{ vars.SOBRA_API_URL }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: gradle :app:assembleDebug :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sobra-debug
+          path: app/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar log da falha
+        if: failure() && github.event_name == 'push'
+        run: |
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-log
+          git rm -rf . >/dev/null 2>&1 || true
+          tail -n 400 "$RUNNER_TEMP/build.log" | grep -v -i "token\|secret\|password" > build.log
+          git add build.log
+          git commit -m "log do build ${GITHUB_SHA}"
+          git push -f origin ci-log
