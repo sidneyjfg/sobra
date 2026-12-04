@@ -46,6 +46,23 @@ fun LoginTela(c: AppContainer) {
     var entrando by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<String?>(null) }
 
+    fun entrar(silencioso: Boolean) {
+        entrando = true; erro = null
+        escopo.launch {
+            try {
+                val idToken = GoogleLogin.obterIdToken(contexto, BuildConfig.GOOGLE_WEB_CLIENT_ID, silencioso)
+                c.api.entrarComGoogle(idToken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                erro = if (silencioso) null else if (e is androidx.credentials.exceptions.GetCredentialException) "Login cancelado ou indisponível" else mensagemDeErro(e)
+            } finally {
+                entrando = false
+            }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { entrar(true) }
+
     Column(Modifier.fillMaxSize().background(cores.bg).padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(cores.primary), contentAlignment = Alignment.Center) {
@@ -58,21 +75,7 @@ fun LoginTela(c: AppContainer) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = cores.primary) }
         } else {
             Button(
-                onClick = {
-                    entrando = true; erro = null
-                    escopo.launch {
-                        try {
-                            val idToken = GoogleLogin.obterIdToken(contexto, BuildConfig.GOOGLE_WEB_CLIENT_ID)
-                            c.api.entrarComGoogle(idToken)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            erro = if (e is androidx.credentials.exceptions.GetCredentialException) "Login cancelado ou indisponível" else mensagemDeErro(e)
-                        } finally {
-                            entrando = false
-                        }
-                    }
-                },
+                onClick = { entrar(false) },
                 shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, cores.line),
                 colors = ButtonDefaults.buttonColors(containerColor = cores.surface, contentColor = cores.ink),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
