@@ -18,6 +18,7 @@ sealed interface Destino {
     data object Parcelados : Destino
     data class ParceladoDetalhe(val id: String) : Destino
     data object Atualizacao : Destino
+    data object Importar : Destino
 }
 
 enum class Aba { Inicio, Contas, Dividas, Perfil }

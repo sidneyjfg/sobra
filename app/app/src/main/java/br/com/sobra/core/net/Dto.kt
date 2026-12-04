@@ -109,3 +109,15 @@ import kotlinx.serialization.Serializable
     val estabelecimento: String? = null, val recebidoEm: String = "", val status: String = "",
 )
 @Serializable data class Configuracoes(val divisao: String = "meio", val tema: String = "sistema", val horaPadrao: String = "08:00")
+
+@Serializable data class PreviaEntrada(val chave: String, val descricao: String, val valor: Long)
+@Serializable data class PreviaFixo(val chave: String, val descricao: String, val valor: Long? = null, val status: String = "")
+@Serializable data class PreviaMesDto(
+    val competencia: String, val aba: String = "", val previsao: Boolean = false,
+    val avisos: List<String> = emptyList(), val entradas: List<PreviaEntrada> = emptyList(), val fixos: List<PreviaFixo> = emptyList(),
+)
+@Serializable data class PreviaImportacao(val meses: List<PreviaMesDto> = emptyList())
+@Serializable data class ResultadoImportacao(
+    val contasCriadas: Int = 0, val linhasCriadas: Int = 0, val linhasJaExistiam: Int = 0,
+    val entradasCriadas: Int = 0, val entradasJaExistiam: Int = 0, val avisos: List<String> = emptyList(),
+)

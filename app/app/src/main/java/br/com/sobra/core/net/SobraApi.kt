@@ -207,6 +207,17 @@ class SobraApi(
     }
     suspend fun apagarLembrete(agendaId: String) { enviar("DELETE", "/schedules/$agendaId") }
 
+    // --- importação da planilha
+    private fun corpoImportacao(base64: String, previsao: List<String>, donos: Map<String, String>) = objeto {
+        put("arquivoBase64", base64)
+        put("previsao", kotlinx.serialization.json.JsonArray(previsao.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        put("donosDasEntradas", kotlinx.serialization.json.JsonObject(donos.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }))
+    }
+    suspend fun previaPlanilha(base64: String, previsao: List<String>): PreviaImportacao =
+        post("/imports/preview", corpoImportacao(base64, previsao, emptyMap()), PreviaImportacao.serializer())
+    suspend fun importarPlanilha(base64: String, previsao: List<String>, donos: Map<String, String>): ResultadoImportacao =
+        post("/imports/confirm", corpoImportacao(base64, previsao, donos), ResultadoImportacao.serializer())
+
     // --- notificações capturadas
     suspend fun capturas(): List<Captura> = get("/notifications/captures", ListSerializer(Captura.serializer()))
     suspend fun apagarCaptura(id: String) { enviar("DELETE", "/notifications/captures/$id") }

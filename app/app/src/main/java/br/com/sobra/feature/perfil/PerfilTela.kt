@@ -77,6 +77,7 @@ fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
             Linha("Recebimentos", icone = Icones.Moeda, aoTocar = { ir(Destino.Recebimentos) })
             Linha("Parcelados", "Com juros em destaque", Icones.Carrinho, aoTocar = { ir(Destino.Parcelados) })
             Linha("Extrato", icone = Icones.Calendario, aoTocar = { ir(Destino.Extrato) })
+            Linha("Importar planilha", "Traz os meses da sua planilha", Icones.Lista, aoTocar = { ir(Destino.Importar) })
             Linha("Importar planilha", "Em breve", Icones.Planilha)
         }
         Grupo {
