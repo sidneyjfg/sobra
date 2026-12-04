@@ -1,11 +1,16 @@
-# Gera o APK assinado e publica na release. Dispara ao criar uma tag vX.Y.Z.
-# Publica Sobra.apk e Sobra.apk.sha256 (o app confere o SHA-256 antes de instalar).
+# A cada push na main que mexe em app/, testa, compila, assina e publica uma release nova
+# com Sobra.apk e Sobra.apk.sha256. A versão sobe sozinha: 0.1.<número do build>.
 name: Release APK
 on:
   push:
-    tags: ['v*.*.*']
+    branches: [main]
+    paths: ['app/**', '.github/workflows/release-apk.yml']
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -28,8 +33,7 @@ jobs:
           SOBRA_API_URL: ${{ vars.SOBRA_API_URL }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          gradle :app:testDebugUnitTest :app:assembleRelease -PversionName="$VERSION" -PversionCode="${{ github.run_number }}" --console=plain
+          gradle :app:testDebugUnitTest :app:assembleRelease -PversionName="0.1.${{ github.run_number }}" -PversionCode="${{ github.run_number }}" --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"; exit "${PIPESTATUS[0]}"
       - name: Nomear e gerar SHA-256
         run: |
           cp app/app/build/outputs/apk/release/app-release.apk Sobra.apk
@@ -37,7 +41,20 @@ jobs:
           rm -f "$RUNNER_TEMP/sobra.jks"
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Sobra 0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           files: |
             Sobra.apk
             Sobra.apk.sha256
           generate_release_notes: true
+      - name: Publicar log da falha
+        if: failure()
+        run: |
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-log
+          git rm -rf . >/dev/null 2>&1 || true
+          tail -n 400 "$RUNNER_TEMP/build.log" | grep -v -i "token\|secret\|password" > build.log
+          git add build.log
+          git commit -m "log do build ${GITHUB_SHA}"
+          git push -f origin ci-log
