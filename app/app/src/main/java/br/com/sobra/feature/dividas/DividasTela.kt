@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +48,7 @@ import java.util.UUID
 
 @Composable
 fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
+    var editandoDivida by remember { mutableStateOf<br.com.sobra.core.net.Divida?>(null) }
     val dados = carregador(recarga) { c.api.dividas() }
     val exec = rememberExecutor()
     var pagando by remember { mutableStateOf<Divida?>(null) }
@@ -75,7 +79,7 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
                         )
                     }
                 }
-                Rotulo("Toque numa dívida para registrar um pagamento.")
+                Rotulo("Toque numa dívida para pagar ou editar os meses.")
             }
         }
     }
@@ -93,7 +97,41 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
                     if (v != null && v > 0) exec.rodar(aoFim = { c.mudou() }) { c.api.pagarDivida(d.id, v, Competencia.hoje(), UUID.randomUUID().toString()) }
                 }) { Text("Registrar") }
             },
-            dismissButton = { TextButton(onClick = { pagando = null }) { Text("Cancelar") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { editandoDivida = d; pagando = null }) { Text("Editar meses") }
+                    TextButton(onClick = { pagando = null }) { Text("Cancelar") }
+                }
+            },
+        )
+    }
+    editandoDivida?.let { d ->
+        var dono by remember(d.id) { mutableStateOf(d.dono) }
+        var origem by remember(d.id) { mutableStateOf(d.origem ?: Competencia.anterior(Competencia.atual())) }
+        var cai by remember(d.id) { mutableStateOf(d.vence != null) }
+        var vence by remember(d.id) { mutableStateOf(d.vence ?: Competencia.atual()) }
+        AlertDialog(
+            onDismissRequest = { editandoDivida = null },
+            containerColor = cores.surface,
+            title = { Text("Editar ${d.pessoa}", color = cores.ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Rotulo("Quem paga")
+                    Segmentado(listOf("eu" to "Eu", "ela" to "Ela"), dono, { dono = it })
+                    Rotulo("De qual mês é")
+                    SeletorMes(origem, { origem = it })
+                    Rotulo("Cai em qual mês?")
+                    Segmentado(listOf("sim" to "Cai num mês", "nao" to "Sem mês"), if (cai) "sim" else "nao", { cai = it == "sim" })
+                    if (cai) SeletorMes(vence, { vence = it })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    editandoDivida = null
+                    exec.rodar(aoFim = { c.mudou() }) { c.api.ajustarDivida(d.id, dono, origem, if (cai) vence else null) }
+                }) { Text("Salvar") }
+            },
+            dismissButton = { TextButton(onClick = { editandoDivida = null }) { Text("Cancelar") } },
         )
     }
 }
