@@ -21,6 +21,18 @@ export const dividasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
       `insert into debts (person_id, forma, total, saldo, descricao, parcelas, dono, origem, vence) values ($1,$2,$3,$3,$4,$5,$6,$7,$8) returning id`,
       [b.pessoaId, b.forma, b.total, b.descricao ?? null, b.parcelas ?? null, b.dono, b.origem ?? null, b.vence ?? null])).rows[0]);
   });
+  // Ajusta quem paga e os meses (para dívidas criadas antes desses campos existirem).
+  app.patch('/debts/:id', async (req) => {
+    const { id } = idParams.parse(req.params);
+    const b = z.object({ dono: z.enum(['eu', 'ela']).optional(), origem: competencia.nullable().optional(), vence: competencia.nullable().optional(), descricao: z.string().max(100).optional() }).parse(req.body);
+    const r = await db.query(
+      `update debts set dono = coalesce($2, dono), origem = case when $3::boolean then $4 else origem end,
+         vence = case when $5::boolean then $6 else vence end, descricao = coalesce($7, descricao)
+       where id = $1 and deleted_at is null returning id`,
+      [id, b.dono ?? null, b.origem !== undefined, b.origem ?? null, b.vence !== undefined, b.vence ?? null, b.descricao ?? null]);
+    if (!r.rows.length) throw naoEncontrado('Dívida');
+    return { id };
+  });
   rotaApagar(app, db, '/debts', 'debts', 'Dívida');
   app.post('/debts/:id/payments', async (req, rep) => {
     const { id } = idParams.parse(req.params);

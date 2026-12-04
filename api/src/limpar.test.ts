@@ -39,4 +39,20 @@ describe('dívida que cai no mês', () => {
     expect(mes.dividas[0]).toMatchObject({ pessoa: 'Mae', origem: '2026-11', vence: '2026-12', total: 37300, dono: 'eu' });
     expect((await pedir('GET', '/months/2027-01/bills', t)).json().dividas).toHaveLength(0);
   }, 60000);
+
+  it('dívida antiga ganha mês e dono por PATCH e passa a contar', async () => {
+    const { pedir, entrar } = await criarApp();
+    const { accessToken: tk } = await entrar();
+    await pedir('POST', '/people', tk, { nome: 'Sid', tipo: 'eu' });
+    await pedir('POST', '/people', tk, { nome: 'Ana', tipo: 'ela' });
+    const pai = (await pedir('POST', '/people', tk, { nome: 'Pai', tipo: 'terceiro' })).json();
+    await pedir('POST', '/incomes', tk, { pessoa: 'eu', tipo: 'salario', valor: 200000, competencia: '2026-12', recebidoEm: '2026-12-05' });
+    const d = (await pedir('POST', '/debts', tk, { pessoaId: pai.id, forma: 'pix', total: 10000 })).json();
+    const antes = (await pedir('GET', '/months/2026-12/pote', tk)).json().pote.saldosPessoais.eu;
+    expect((await pedir('PATCH', `/debts/${d.id}`, tk, { origem: '2026-11', vence: '2026-12' })).statusCode).toBe(200);
+    expect((await pedir('GET', '/months/2026-12/pote', tk)).json().pote.saldosPessoais.eu).toBe(antes - 10000);
+    expect((await pedir('GET', '/months/2026-12/bills', tk)).json().dividas).toHaveLength(1);
+    await pedir('PATCH', `/debts/${d.id}`, tk, { vence: null });
+    expect((await pedir('GET', '/months/2026-12/pote', tk)).json().pote.saldosPessoais.eu).toBe(antes);
+  }, 60000);
 });
