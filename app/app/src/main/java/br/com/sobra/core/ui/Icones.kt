@@ -41,6 +41,7 @@ object Icones {
     val Check = icone("check", "M5 12l5 5 9-10")
     val Atualizar = icone("atualizar", "M20 12a8 8 0 1 1-2.3-5.7", "M20 4v5h-5")
     val Sair = icone("sair", "M10 4H5v16h5", "M15 8l4 4-4 4M19 12H9")
+    val Lixo = icone("lixo", "M5 7h14", "M9 7V4h6v3M7 7l1 13h8l1-13", "M10 11v5M14 11v5")
     val Lua = icone("lua", "M20 14a8 8 0 1 1-10-10 6.5 6.5 0 0 0 10 10z")
     val Planilha = icone("planilha", "M6 3h9l4 4v14H6z", "M9 12h7M9 16h7")
     val Pacote = icone("pacote", "M4 8l8-4 8 4v8l-8 4-8-4z", "M4 8l8 4 8-4M12 12v8")

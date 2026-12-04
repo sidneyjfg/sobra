@@ -78,7 +78,6 @@ fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
             Linha("Parcelados", "Com juros em destaque", Icones.Carrinho, aoTocar = { ir(Destino.Parcelados) })
             Linha("Extrato", icone = Icones.Calendario, aoTocar = { ir(Destino.Extrato) })
             Linha("Importar planilha", "Traz os meses da sua planilha", Icones.Lista, aoTocar = { ir(Destino.Importar) })
-            Linha("Importar planilha", "Em breve", Icones.Planilha)
         }
         Grupo {
             Linha("App", "Versão ${BuildConfig.VERSION_NAME}", Icones.Pacote, tag = nova?.let { "Nova $it" }, tagAlerta = true, aoTocar = { c.atualizador.verificar(); ir(Destino.Atualizacao) })
@@ -95,8 +94,35 @@ fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
             }
             Linha("Sair deste aparelho", icone = Icones.Sair, aoTocar = { confirmaSair = false })
             Linha("Sair de todos os aparelhos", icone = Icones.Sair, aoTocar = { confirmaSair = true })
+            Linha("Limpar tudo", "Apaga todos os lançamentos", Icones.Lixo, tag = "Cuidado", tagAlerta = true, aoTocar = { frase = ""; limpando = true })
         }
     }
+    var limpando by remember { mutableStateOf(false) }
+    var frase by remember { mutableStateOf("") }
+    var avisoLimpar by remember { mutableStateOf<String?>(null) }
+    avisoLimpar?.let { m -> AlertDialog(onDismissRequest = { avisoLimpar = null }, containerColor = cores.surface, text = { Text(m, color = cores.ink) }, confirmButton = { TextButton(onClick = { avisoLimpar = null }) { Text("Ok") } }) }
+    if (limpando) AlertDialog(
+        onDismissRequest = { limpando = false },
+        containerColor = cores.surface,
+        title = { Text("Limpar tudo?", color = cores.ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Apaga entradas, contas, compras, parcelados, dívidas, metas, vales, lembretes e fechamentos de todos os meses. Não dá para desfazer. Seu login, os nomes de vocês dois e as categorias ficam.", color = cores.ink)
+                Text("Para confirmar, digite LIMPAR:", color = cores.muted)
+                br.com.sobra.core.ui.CampoTexto(frase, { frase = it }, "LIMPAR")
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = frase.trim().uppercase() == "LIMPAR", onClick = {
+                limpando = false
+                escopo.launch {
+                    try { c.api.limparTudo(); c.mudou(); avisoLimpar = "Tudo limpo. Agora você pode importar a planilha de novo." }
+                    catch (e: Exception) { avisoLimpar = "Não consegui limpar: ${br.com.sobra.core.mensagemDeErro(e)}" }
+                }
+            }) { Text("Apagar tudo", color = cores.alert) }
+        },
+        dismissButton = { TextButton(onClick = { limpando = false }) { Text("Cancelar") } },
+    )
     confirmaSair?.let { todos ->
         AlertDialog(
             onDismissRequest = { confirmaSair = null }, containerColor = cores.surface,
