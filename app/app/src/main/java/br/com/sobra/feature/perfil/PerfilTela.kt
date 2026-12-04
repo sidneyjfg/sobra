@@ -1,102 +1,113 @@
 package br.com.sobra.feature.perfil
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.sobra.AppContainer
 import br.com.sobra.BuildConfig
-import br.com.sobra.core.net.Pessoa
+import br.com.sobra.Destino
 import br.com.sobra.core.ui.Cartao
+import br.com.sobra.core.ui.Etiqueta
+import br.com.sobra.core.ui.Grupo
+import br.com.sobra.core.ui.Icones
+import br.com.sobra.core.ui.Interruptor
+import br.com.sobra.core.ui.Linha
+import br.com.sobra.core.ui.Rotulo
+import br.com.sobra.core.ui.Tela
+import br.com.sobra.core.ui.Topo
+import br.com.sobra.core.ui.carregador
+import br.com.sobra.core.ui.cores
 import br.com.sobra.core.update.EstadoAtualizacao
+import kotlinx.coroutines.launch
 
 @Composable
-fun PerfilTela(container: AppContainer) {
-    val vm = viewModel { PerfilViewModel(container.api, container.tokens) }
-    val pessoas by vm.pessoas.collectAsStateWithLifecycle()
-    val versaoApi by vm.versaoApi.collectAsStateWithLifecycle()
-    val estado by container.atualizador.estado.collectAsStateWithLifecycle()
-    val atualizador = container.atualizador
+fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
+    val pessoas = carregador(recarga) { c.api.pessoas() }
+    val estado by c.atualizador.estado.collectAsStateWithLifecycle()
+    val escuroSalvo by c.escuro.collectAsStateWithLifecycle()
+    val escuro = escuroSalvo ?: cores.escuro
+    val escopo = rememberCoroutineScope()
+    var versaoApi by remember { mutableStateOf("…") }
+    var confirmaSair by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) { versaoApi = try { c.api.versaoDaApi() ?: "desconhecida" } catch (e: Exception) { "indisponível" } }
 
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Perfil", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    val nome = pessoas.dados?.firstOrNull { it.tipo == "eu" }?.nome ?: "Você"
+    val nova = (estado as? EstadoAtualizacao.Disponivel)?.release?.versao ?: (estado as? EstadoAtualizacao.Pronta)?.release?.versao
 
-        Cartao(Modifier.padding(top = 12.dp)) {
-            Text("Versão do app", style = MaterialTheme.typography.labelMedium)
-            Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Versão da API: $versaoApi", style = MaterialTheme.typography.bodySmall)
-            when (val e = estado) {
-                is EstadoAtualizacao.Ocioso, is EstadoAtualizacao.EmDia -> {
-                    Text(if (e is EstadoAtualizacao.EmDia) "Você está na versão mais nova." else "Ainda não verifiquei.", modifier = Modifier.padding(top = 4.dp))
-                    OutlinedButton(onClick = { atualizador.verificar() }, modifier = Modifier.padding(top = 8.dp)) { Text("Procurar atualização") }
+    Tela {
+        Topo("Perfil")
+        Cartao {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(cores.soft), contentAlignment = Alignment.Center) {
+                    Text(nome.take(1).uppercase(), color = cores.primary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
-                is EstadoAtualizacao.Verificando -> Pulsando { Text("Procurando atualização…", modifier = Modifier.padding(top = 4.dp)) }
-                is EstadoAtualizacao.Disponivel -> {
-                    Text("Nova versão ${e.release.versao}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
-                    if (e.release.notas.isNotBlank()) Text(e.release.notas.take(300), style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { atualizador.atualizar() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Atualizar") }
-                }
-                is EstadoAtualizacao.SemPermissao -> {
-                    Text("Para instalar, permita instalar apps desta fonte e volte.", modifier = Modifier.padding(top = 4.dp))
-                    Button(onClick = { atualizador.abrirPermissao() }, modifier = Modifier.padding(top = 8.dp)) { Text("Abrir permissão") }
-                }
-                is EstadoAtualizacao.Baixando -> {
-                    Text("Baixando ${(e.progresso * 100).toInt()}%", modifier = Modifier.padding(top = 4.dp))
-                    LinearProgressIndicator(progress = { e.progresso }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                }
-                is EstadoAtualizacao.Pronta -> {
-                    Text("Pronto para instalar.", modifier = Modifier.padding(top = 4.dp))
-                    Button(onClick = { atualizador.instalar() }, modifier = Modifier.padding(top = 8.dp)) { Text("Instalar agora") }
-                }
-                is EstadoAtualizacao.Erro -> {
-                    Text(e.mensagem, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
-                    OutlinedButton(onClick = { atualizador.verificar() }, modifier = Modifier.padding(top = 8.dp)) { Text("Tentar de novo") }
+                Column {
+                    Text(nome, color = cores.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Rotulo("Conta do casal")
                 }
             }
         }
-
-        Cartao(Modifier.padding(top = 12.dp)) {
-            Text("Pessoas", style = MaterialTheme.typography.titleSmall)
-            when (val p = pessoas) {
-                is br.com.sobra.core.Carga.Ok -> p.dados.forEach { x: Pessoa -> Text("${x.nome} (${if (x.tipo == "eu") "eu" else "ela"})", modifier = Modifier.padding(top = 4.dp)) }
-                is br.com.sobra.core.Carga.Erro -> Text(p.mensagem, color = MaterialTheme.colorScheme.error)
-                else -> Text("Carregando…")
-            }
+        Grupo {
+            Linha("Categorias e limites", icone = Icones.Lista, aoTocar = { ir(Destino.Limites) })
+            Linha("Metas", icone = Icones.Alvo, aoTocar = { ir(Destino.Metas) })
+            Linha("Vales", icone = Icones.Presente, aoTocar = { ir(Destino.Vales) })
+            Linha("Recebimentos", icone = Icones.Moeda, aoTocar = { ir(Destino.Recebimentos) })
+            Linha("Parcelados", "Com juros em destaque", Icones.Carrinho, aoTocar = { ir(Destino.Parcelados) })
+            Linha("Extrato", icone = Icones.Calendario, aoTocar = { ir(Destino.Extrato) })
+            Linha("Importar planilha", "Em breve", Icones.Planilha)
         }
-
-        Cartao(Modifier.padding(top = 12.dp)) {
-            Text("Sessão", style = MaterialTheme.typography.titleSmall)
-            OutlinedButton(onClick = { vm.sair(false) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Sair deste aparelho") }
-            OutlinedButton(onClick = { vm.sair(true) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("Sair de todos os aparelhos", color = MaterialTheme.colorScheme.error)
+        Grupo {
+            Linha("App", "Versão ${BuildConfig.VERSION_NAME}", Icones.Pacote, tag = nova?.let { "Nova $it" }, tagAlerta = true, aoTocar = { c.atualizador.verificar(); ir(Destino.Atualizacao) })
+            Linha("API", "Versão $versaoApi", Icones.Raio)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(cores.soft), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icones.Lua, contentDescription = null, tint = cores.primary, modifier = Modifier.size(20.dp))
+                }
+                Text("Modo escuro", color = cores.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Interruptor(escuro) { novo ->
+                    c.definirEscuro(novo)
+                    escopo.launch { try { c.api.mudarTema(if (novo) "escuro" else "claro") } catch (_: Exception) { } }
+                }
             }
+            Linha("Sair deste aparelho", icone = Icones.Sair, aoTocar = { confirmaSair = false })
+            Linha("Sair de todos os aparelhos", icone = Icones.Sair, aoTocar = { confirmaSair = true })
         }
     }
-}
-
-@Composable
-private fun Pulsando(conteudo: @Composable () -> Unit) {
-    val t = rememberInfiniteTransition(label = "pulso")
-    val a by t.animateFloat(0.4f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "alfa")
-    Column(Modifier.alpha(a)) { conteudo() }
+    confirmaSair?.let { todos ->
+        AlertDialog(
+            onDismissRequest = { confirmaSair = null }, containerColor = cores.surface,
+            title = { Text(if (todos) "Sair de todos os aparelhos?" else "Sair da conta?", color = cores.ink) },
+            text = { Text(if (todos) "Derruba o login em todo celular. Use se perder o aparelho." else "Você entra de novo com o Google.", color = cores.muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmaSair = null
+                    escopo.launch { try { if (todos) c.api.sairDeTodos() else c.api.sair() } catch (_: Exception) { }; c.tokens.limpar() }
+                }) { Text("Sair", color = cores.alert) }
+            },
+            dismissButton = { TextButton(onClick = { confirmaSair = null }) { Text("Cancelar") } },
+        )
+    }
 }

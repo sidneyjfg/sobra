@@ -1,19 +1,6 @@
 package br.com.sobra.feature.contas
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,164 +8,158 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.unit.sp
 import br.com.sobra.AppContainer
 import br.com.sobra.core.Competencia
 import br.com.sobra.core.Money
 import br.com.sobra.core.net.ContaMes
-import br.com.sobra.core.net.ContasResposta
 import br.com.sobra.core.net.GerarResposta
-import br.com.sobra.core.net.ParcelaDoMes
+import br.com.sobra.core.ui.BotaoSecundario
 import br.com.sobra.core.ui.CampoDinheiro
-import br.com.sobra.core.ui.Cartao
 import br.com.sobra.core.ui.CargaView
+import br.com.sobra.core.ui.Cartao
+import br.com.sobra.core.ui.Chips
+import br.com.sobra.core.ui.Etiqueta
+import br.com.sobra.core.ui.Grupo
+import br.com.sobra.core.ui.Icones
+import br.com.sobra.core.ui.Linha
+import br.com.sobra.core.ui.Rotulo
 import br.com.sobra.core.ui.SeletorMes
+import br.com.sobra.core.ui.Tela
+import br.com.sobra.core.ui.Topo
+import br.com.sobra.core.ui.Vazio
+import br.com.sobra.core.ui.carregador
+import br.com.sobra.core.ui.cores
+import br.com.sobra.core.ui.rememberExecutor
+
+private val FILTROS = listOf("Todas", "Fixas", "Dívidas", "Temporárias", "Parceladas")
+
+private fun iconeDe(nome: String, tipo: String): ImageVector {
+    val n = nome.lowercase()
+    return when {
+        "luz" in n || "energia" in n -> Icones.Raio
+        "internet" in n || "wifi" in n -> Icones.Wifi
+        "alug" in n || "condom" in n -> Icones.Casa
+        "cart" in n || tipo == "divida" -> Icones.Cartao
+        tipo == "temporaria" -> Icones.Presente
+        else -> Icones.Calendario
+    }
+}
 
 @Composable
-fun ContasTela(container: AppContainer) {
-    val vm = viewModel { ContasViewModel(container.api, container.mes) }
-    val carga by vm.contas.collectAsStateWithLifecycle()
-    val mes by vm.mesAtual.collectAsStateWithLifecycle()
-    val resultado by vm.resultadoGerar.collectAsStateWithLifecycle()
-    val aviso by vm.aviso.collectAsStateWithLifecycle()
-    var confirmarGerar by remember { mutableStateOf(false) }
+fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recarga: Int) {
+    val dados = carregador(mes to recarga) { c.api.contas(mes) }
+    val exec = rememberExecutor()
+    var filtro by remember { mutableStateOf("Todas") }
     var editando by remember { mutableStateOf<ContaMes?>(null) }
+    var confirmarGerar by remember { mutableStateOf(false) }
+    var resultado by remember { mutableStateOf<GerarResposta?>(null) }
+    val proximo = Competencia.proximo(mes)
 
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        SeletorMes(mes) { vm.mudarMes(it) }
-        aviso?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable { vm.limparAviso() }) }
-        CargaView(carga, aoTentarDeNovo = { vm.recarregar() }) { r ->
-            ContasConteudo(
-                r, onConta = { editando = it },
-                onParcela = { p -> vm.marcarParcela(p.planoId, p.numero, p.status != "paga") },
-            )
+    Tela {
+        Topo("Contas")
+        SeletorMes(mes, aoMudarMes)
+        Chips(FILTROS, filtro, { filtro = it })
+        exec.aviso?.let { Text(it, color = cores.alert) }
+        CargaView(dados.carga, aoTentarDeNovo = dados.recarregar) { r ->
+            val contas = r.contas.filter {
+                when (filtro) { "Fixas" -> it.tipo == "fixa"; "Dívidas" -> it.tipo == "divida"; "Temporárias" -> it.tipo == "temporaria"; "Parceladas" -> false; else -> true }
+            }
+            val parcelas = if (filtro == "Todas" || filtro == "Parceladas") r.parcelas else emptyList()
+            val aPagar = contas.filter { it.status != "paga" }.sumOf { it.valor } + parcelas.filter { it.status != "paga" }.sumOf { it.valor }
+            val abertas = contas.count { it.status != "paga" } + parcelas.count { it.status != "paga" }
+            if (contas.isEmpty() && parcelas.isEmpty()) {
+                Vazio("Nenhuma conta", "Neste mês não há contas nesse filtro. Use o botão abaixo no mês anterior para gerar este.")
+            } else {
+                Cartao {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Rotulo("A pagar")
+                            Text(Money.format(aPagar), color = cores.alert, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Etiqueta("$abertas conta${if (abertas != 1) "s" else ""}", alerta = true)
+                    }
+                }
+                Grupo {
+                    contas.forEach { ct ->
+                        Linha(
+                            titulo = ct.nome,
+                            subtitulo = "${ct.tipo.replaceFirstChar { it.uppercase() }} · dia ${ct.diaVenc}",
+                            icone = iconeDe(ct.nome, ct.tipo),
+                            tag = when (ct.status) { "paga" -> "Pago"; "falta_valor" -> "Falta valor"; else -> null },
+                            tagAlerta = ct.status == "falta_valor",
+                            valor = Money.format(ct.valor) + if (ct.estimada) " (est.)" else "",
+                            aoTocar = { editando = ct },
+                        )
+                    }
+                    parcelas.forEach { p ->
+                        Linha(
+                            titulo = p.descricao, subtitulo = "Parcelada · ${p.rotulo}", icone = Icones.Carrinho,
+                            tag = if (p.status == "paga") "Pago" else null, valor = Money.format(p.valor),
+                            aoTocar = { exec.rodar(aoFim = { c.mudou() }) { c.api.marcarParcela(p.planoId, p.numero, if (p.status == "paga") "aberta" else "paga") } },
+                        )
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = { confirmarGerar = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Gerar ${Competencia.rotulo(Competencia.proximo(mes))}")
-        }
+        BotaoSecundario("Gerar ${Competencia.nomeDoMes(proximo).lowercase()}", { confirmarGerar = true })
     }
 
     if (confirmarGerar) {
         AlertDialog(
             onDismissRequest = { confirmarGerar = false },
-            title = { Text("Gerar ${Competencia.rotulo(Competencia.proximo(mes))}?") },
-            text = { Text("Copia as contas fixas em aberto e traz as próximas parcelas. Contas variáveis ficam como \"falta valor\". Pode repetir sem duplicar.") },
-            confirmButton = { TextButton(onClick = { confirmarGerar = false; vm.gerarProximo() }) { Text("Gerar") } },
+            containerColor = cores.surface,
+            title = { Text("Gerar ${Competencia.rotuloLongo(proximo)}?", color = cores.ink) },
+            text = { Text("Copia as contas fixas em aberto e traz as próximas parcelas. Contas variáveis ficam como \"falta valor\". Pode repetir sem duplicar.", color = cores.muted) },
+            confirmButton = { TextButton(onClick = { confirmarGerar = false; exec.rodar { resultado = c.api.gerarProximoMes(mes); c.mudou() } }) { Text("Gerar") } },
             dismissButton = { TextButton(onClick = { confirmarGerar = false }) { Text("Cancelar") } },
         )
     }
-    resultado?.let { r -> ResultadoGerar(r, aoFechar = { vm.fecharResultado() }, aoIr = { vm.fecharResultado(); vm.irPara(r.destino) }) }
-    editando?.let { c ->
-        EditarConta(
-            c,
-            aoFechar = { editando = null },
-            aoInformar = { vm.informarValor(c.id, it); editando = null },
-            aoPagar = { vm.marcarPaga(c.id, c.status != "paga"); editando = null },
-            aoTirar = { vm.tirarDoMes(c.id); editando = null },
+    resultado?.let { r ->
+        AlertDialog(
+            onDismissRequest = { resultado = null },
+            containerColor = cores.surface,
+            title = { Text(if (r.jaExistia) "${Competencia.rotuloLongo(r.destino)} já estava pronto" else "${Competencia.rotuloLongo(r.destino)} gerado", color = cores.ink) },
+            text = {
+                Column {
+                    Text("${r.contasCriadas.size} conta(s) criada(s) · ${r.parcelasCriadas} parcela(s) trazida(s)", color = cores.ink)
+                    r.parcelasDoMes.forEach { p -> Text("${p.descricao} ${p.rotulo}${if (p.ultima) " (última!)" else ""} · ${Money.format(p.valor)}", color = cores.muted, fontSize = 13.sp) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { val d = r.destino; resultado = null; aoMudarMes(d) }) { Text("Ver o mês") } },
+            dismissButton = { TextButton(onClick = { resultado = null }) { Text("Fechar") } },
         )
     }
-}
-
-@Composable
-private fun ContasConteudo(r: ContasResposta, onConta: (ContaMes) -> Unit, onParcela: (ParcelaDoMes) -> Unit) {
-    if (r.contas.isEmpty() && r.parcelas.isEmpty()) {
-        Cartao(Modifier.padding(top = 8.dp)) { Text("Nenhuma conta neste mês. Use o botão abaixo no mês anterior para gerar este.") }
-        return
-    }
-    val total = r.contas.sumOf { it.valor } + r.parcelas.sumOf { it.valor }
-    Cartao(Modifier.padding(top = 8.dp), destaque = true) {
-        Text("Total do mês", style = MaterialTheme.typography.labelLarge)
-        Text(Money.format(total), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-    }
-    r.contas.forEach { c ->
-        Cartao(Modifier.padding(top = 8.dp).clickable { onConta(c) }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(c.nome, fontWeight = FontWeight.SemiBold)
-                    Text("dia ${c.diaVenc} · " + rotuloStatus(c), style = MaterialTheme.typography.bodySmall,
-                        color = if (c.status == "falta_valor") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                }
-                Text(Money.format(c.valor) + if (c.estimada) " (est.)" else "", fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-    if (r.parcelas.isNotEmpty()) {
-        Text("Parcelas", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
-        r.parcelas.forEach { p ->
-            Cartao(Modifier.padding(top = 8.dp).clickable { onParcela(p) }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.descricao, fontWeight = FontWeight.SemiBold)
-                        Text("parcela ${p.rotulo} · " + if (p.status == "paga") "paga" else "em aberto", style = MaterialTheme.typography.bodySmall)
+    editando?.let { ct ->
+        var valor by remember(ct.id) { mutableStateOf(if (ct.valor > 0) Money.format(ct.valor).removePrefix("R$ ") else "") }
+        AlertDialog(
+            onDismissRequest = { editando = null },
+            containerColor = cores.surface,
+            title = { Text(ct.nome, color = cores.ink) },
+            text = { CampoDinheiro(valor, { valor = it }, "Valor deste mês") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val v = Money.parse(valor)
+                    editando = null
+                    if (v != null) exec.rodar(aoFim = { c.mudou() }) { c.api.informarValor(ct.id, v) }
+                }) { Text("Salvar valor") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { editando = null; exec.rodar(aoFim = { c.mudou() }) { c.api.mudarStatus(ct.id, if (ct.status == "paga") "aberta" else "paga") } }) {
+                        Text(if (ct.status == "paga") "Reabrir" else "Marcar paga")
                     }
-                    Text(Money.format(p.valor), fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { editando = null; exec.rodar(aoFim = { c.mudou() }) { c.api.tirarDoMes(ct.id) } }) { Text("Tirar do mês", color = cores.alert) }
                 }
-            }
-        }
+            },
+        )
     }
-}
-
-private fun rotuloStatus(c: ContaMes): String = when (c.status) {
-    "paga" -> "paga"
-    "falta_valor" -> "falta informar o valor"
-    else -> "em aberto"
-}
-
-@Composable
-private fun EditarConta(c: ContaMes, aoFechar: () -> Unit, aoInformar: (Long) -> Unit, aoPagar: () -> Unit, aoTirar: () -> Unit) {
-    var valor by remember { mutableStateOf(if (c.valor > 0) Money.format(c.valor).removePrefix("R$ ") else "") }
-    var confirmaTirar by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = aoFechar,
-        title = { Text(c.nome) },
-        text = {
-            Column {
-                CampoDinheiro(valor, { valor = it }, "Valor deste mês")
-                OutlinedButton(onClick = aoPagar, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(if (c.status == "paga") "Voltar para em aberto" else "Marcar como paga")
-                }
-                TextButton(onClick = { confirmaTirar = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Tirar só deste mês", color = MaterialTheme.colorScheme.error)
-                }
-                if (confirmaTirar) {
-                    Text("Isso remove a linha só deste mês. Toque de novo para confirmar.", style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = aoTirar, modifier = Modifier.fillMaxWidth()) { Text("Tirar") }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { Money.parse(valor)?.let(aoInformar) }, enabled = Money.parse(valor) != null) { Text("Salvar valor") }
-        },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("Fechar") } },
-    )
-}
-
-@Composable
-private fun ResultadoGerar(r: GerarResposta, aoFechar: () -> Unit, aoIr: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = aoFechar,
-        title = { Text(if (r.jaExistia) "${Competencia.rotulo(r.destino)} já estava gerado" else "${Competencia.rotulo(r.destino)} gerado") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("${r.contasCriadas.size} contas copiadas")
-                r.contasCriadas.forEach {
-                    Text("• ${it.nome ?: "Conta"} · ${Money.format(it.valor)}" + if (it.status == "falta_valor") " (falta valor)" else "",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                Text("${r.parcelasDoMes.size} parcelas neste mês", modifier = Modifier.padding(top = 8.dp))
-                r.parcelasDoMes.forEach {
-                    Text("• ${it.descricao} ${it.rotulo} · ${Money.format(it.valor)}" + if (it.ultima) " (última)" else "",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = aoIr) { Text("Ver o mês") } },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("Fechar") } },
-    )
 }

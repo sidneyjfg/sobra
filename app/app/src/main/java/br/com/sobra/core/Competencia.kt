@@ -18,6 +18,17 @@ object Competencia {
         return "${MESES[ym.monthValue - 1]} ${ym.year}"
     }
 
+    private val MESES_LONGOS = listOf("Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro")
+
+    /** "2026-12" -> "Dezembro 2026" */
+    fun rotuloLongo(c: String): String {
+        val ym = YearMonth.parse(c)
+        return "${MESES_LONGOS[ym.monthValue - 1]} ${ym.year}"
+    }
+
+    /** "2026-12" -> "Dezembro" */
+    fun nomeDoMes(c: String): String = MESES_LONGOS[YearMonth.parse(c).monthValue - 1]
+
     fun valida(c: String): Boolean = Regex("^[0-9]{4}-(0[1-9]|1[0-2])$").matches(c)
     fun dataValida(d: String): Boolean = try { LocalDate.parse(d); true } catch (e: Exception) { false }
 }

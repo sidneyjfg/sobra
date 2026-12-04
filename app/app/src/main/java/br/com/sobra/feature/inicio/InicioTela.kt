@@ -1,0 +1,178 @@
+package br.com.sobra.feature.inicio
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import br.com.sobra.Aba
+import br.com.sobra.AppContainer
+import br.com.sobra.Destino
+import br.com.sobra.core.Competencia
+import br.com.sobra.core.Money
+import br.com.sobra.core.net.Pote
+import br.com.sobra.core.ui.BotaoPrimario
+import br.com.sobra.core.ui.CampoTexto
+import br.com.sobra.core.ui.CargaView
+import br.com.sobra.core.ui.Cartao
+import br.com.sobra.core.ui.Icones
+import br.com.sobra.core.ui.Rotulo
+import br.com.sobra.core.ui.Tela
+import br.com.sobra.core.ui.carregador
+import br.com.sobra.core.ui.cores
+import br.com.sobra.core.ui.rememberExecutor
+
+@Composable
+fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit) {
+    val pote = carregador(mes to recarga) { c.api.pote(mes) }
+    val pessoas = carregador(recarga) { c.api.pessoas() }
+    val compras = carregador(mes to recarga) { c.api.transacoes(mes) }
+    val contas = carregador(mes to recarga) { c.api.contas(mes) }
+    val vales = carregador(recarga) { c.api.vales() }
+    val dividas = carregador(recarga) { c.api.dividas() }
+    val metas = carregador(recarga) { c.api.metas() }
+    val exec = rememberExecutor()
+
+    val lista = pessoas.dados
+    val faltaPessoas = lista != null && (lista.none { it.tipo == "eu" } || lista.none { it.tipo == "ela" })
+    val inicial = lista?.firstOrNull { it.tipo == "eu" }?.nome?.firstOrNull()?.uppercase() ?: "S"
+    val pendentes = compras.dados.orEmpty().filter { it.status == "a_classificar" }
+
+    Tela {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Rotulo("O pote de vocês")
+                Row(
+                    Modifier.heightIn44().clickable { ir(Destino.Extrato) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(Competencia.nomeDoMes(mes), color = cores.ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icones.Baixo, contentDescription = null, tint = cores.ink, modifier = Modifier.size(20.dp))
+                }
+            }
+            Box(Modifier.size(44.dp).clickable { ir(Destino.Notificacoes) }, contentAlignment = Alignment.Center) {
+                Icon(Icones.Sino, contentDescription = "Notificações", tint = cores.ink, modifier = Modifier.size(22.dp))
+                if (pendentes.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp).size(10.dp).clip(CircleShape).background(cores.alert))
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(cores.soft), contentAlignment = Alignment.Center) {
+                Text(inicial, color = cores.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (faltaPessoas) CadastroPessoas(exec.ocupado) { eu, ela ->
+            exec.rodar(aoFim = { c.mudou() }) {
+                val atuais = c.api.pessoas()
+                if (atuais.none { it.tipo == "eu" }) c.api.criarPessoa(eu, "eu")
+                if (atuais.none { it.tipo == "ela" }) c.api.criarPessoa(ela, "ela")
+            }
+        }
+        exec.aviso?.let { Text(it, color = cores.alert) }
+
+        CargaView(pote.carga, aoTentarDeNovo = pote.recarregar) { r ->
+            PoteBloco(r.pote)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f))
+                Box(Modifier.width(18.dp).height(2.dp).background(cores.primary))
+                Saldo("Saldo dela", r.pote.saldosPessoais.ela, Modifier.weight(1f))
+            }
+            if (pendentes.isNotEmpty()) {
+                val soma = pendentes.sumOf { it.valor }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(cores.warn)
+                        .clickable { ir(Destino.RevisarCompras) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${pendentes.size} compra${if (pendentes.size > 1) "s" else ""} pra revisar", color = cores.warnInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Se estiverem certas, o Livre vai pra ${Money.formatInteiro(r.pote.livreReal - soma)}", color = cores.warnInk, fontSize = 13.sp)
+                    }
+                    Icon(Icones.Direita, contentDescription = null, tint = cores.warnInk, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        val aPagar = contas.dados?.let { d ->
+            d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (aPagar != null) AtalhoChip("A pagar", Money.formatInteiro(aPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) }
+            vales.dados?.let { v -> AtalhoChip("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) } }
+            dividas.dados?.let { d -> AtalhoChip("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) } }
+            metas.dados?.firstOrNull()?.let { m ->
+                val pct = if (m.alvo > 0) (m.guardado * 100 / m.alvo) else 0
+                AtalhoChip(m.nome, "$pct%", cores.secondary) { ir(Destino.Metas) }
+            }
+        }
+    }
+}
+
+private fun Modifier.heightIn44() = this.then(Modifier.height(44.dp))
+
+@Composable
+private fun PoteBloco(p: Pote) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        when (p.estado) {
+            "vazio" -> Cartao { Text("Mês novo. Lance o salário (botão +) para o Pote aparecer.", color = cores.ink) }
+            "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.sobra)} de sobra", 0.2f, true)
+            else -> {
+                val nivel = if (p.sobra > 0) (p.livreReal.toFloat() / p.sobra.toFloat()) else 0.1f
+                PoteVisual("Livre", p.livreReal, "${Money.formatInteiro(p.comprometido.total + p.gastosCasa)} comprometido", "de ${Money.formatInteiro(p.sobra)} de sobra", nivel, false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Saldo(titulo: String, valor: Long, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(cores.surface).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Rotulo(titulo)
+        Text(Money.formatInteiro(valor), color = cores.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun AtalhoChip(rotulo: String, valor: String, corValor: androidx.compose.ui.graphics.Color, aoTocar: () -> Unit) {
+    Row(
+        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(cores.surface).clickable(onClick = aoTocar).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(rotulo, color = cores.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(valor, color = corValor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun CadastroPessoas(ocupado: Boolean, aoSalvar: (String, String) -> Unit) {
+    var eu by remember { mutableStateOf("") }
+    var ela by remember { mutableStateOf("") }
+    Cartao {
+        Text("Primeiro acesso", color = cores.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Rotulo("Quem divide o Pote? Digite os dois nomes.", Modifier.padding(bottom = 8.dp))
+        CampoTexto(eu, { eu = it }, "Seu nome")
+        CampoTexto(ela, { ela = it }, "Nome dela", Modifier.padding(top = 8.dp))
+        BotaoPrimario("Salvar", { aoSalvar(eu.trim(), ela.trim()) }, Modifier.padding(top = 12.dp), habilitado = eu.isNotBlank() && ela.isNotBlank() && !ocupado)
+    }
+}
