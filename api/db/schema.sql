@@ -240,6 +240,9 @@ CREATE TABLE debts (
   saldo       centavos NOT NULL CHECK (saldo >= 0),
   descricao   TEXT,
   parcelas    SMALLINT CHECK (parcelas IS NULL OR parcelas >= 1),
+  dono        TEXT NOT NULL DEFAULT 'eu' CHECK (dono IN ('eu','ela')),  -- quem paga
+  origem      competencia,                                               -- de qual mês é a dívida
+  vence       competencia,                                               -- mês em que ela cai
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at  TIMESTAMPTZ,

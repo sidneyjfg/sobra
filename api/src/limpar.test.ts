@@ -17,3 +17,26 @@ describe('limpar tudo', () => {
     expect((await pedir('GET', '/people', t)).json()).toHaveLength(2);
   }, 60000);
 });
+
+describe('dívida que cai no mês', () => {
+  it('aparece em Contas e sai do saldo pessoal de quem paga, não do Livre da casa', async () => {
+    const { pedir, entrar } = await criarApp();
+    const { accessToken: t } = await entrar();
+    await pedir('POST', '/people', t, { nome: 'Sid', tipo: 'eu' });
+    await pedir('POST', '/people', t, { nome: 'Ana', tipo: 'ela' });
+    const mae = (await pedir('POST', '/people', t, { nome: 'Mae', tipo: 'terceiro' })).json();
+    await pedir('POST', '/incomes', t, { pessoa: 'eu', tipo: 'salario', valor: 200000, competencia: '2026-12', recebidoEm: '2026-12-05' });
+    await pedir('POST', '/incomes', t, { pessoa: 'ela', tipo: 'salario', valor: 200000, competencia: '2026-12', recebidoEm: '2026-12-05' });
+    const antes = (await pedir('GET', '/months/2026-12/pote', t)).json().pote;
+    const d = await pedir('POST', '/debts', t, { pessoaId: mae.id, forma: 'pix', total: 37300, descricao: 'Empréstimo', dono: 'eu', origem: '2026-11', vence: '2026-12' });
+    expect(d.statusCode).toBe(201);
+    const depois = (await pedir('GET', '/months/2026-12/pote', t)).json().pote;
+    expect(depois.livreReal).toBe(antes.livreReal);
+    expect(depois.saldosPessoais.eu).toBe(antes.saldosPessoais.eu - 37300);
+    expect(depois.saldosPessoais.ela).toBe(antes.saldosPessoais.ela);
+    const mes = (await pedir('GET', '/months/2026-12/bills', t)).json();
+    expect(mes.dividas).toHaveLength(1);
+    expect(mes.dividas[0]).toMatchObject({ pessoa: 'Mae', origem: '2026-11', vence: '2026-12', total: 37300, dono: 'eu' });
+    expect((await pedir('GET', '/months/2027-01/bills', t)).json().dividas).toHaveLength(0);
+  }, 60000);
+});
