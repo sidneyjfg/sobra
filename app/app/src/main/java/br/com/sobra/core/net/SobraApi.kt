@@ -207,6 +207,9 @@ class SobraApi(
     }
     suspend fun apagarLembrete(agendaId: String) { enviar("DELETE", "/schedules/$agendaId") }
 
+    suspend fun renomearConta(billId: String, nome: String) { enviar("PATCH", "/bills/$billId", objeto { put("nome", nome) }) }
+    suspend fun apagarConta(billId: String) { enviar("DELETE", "/bills/$billId") }
+
     // --- importação da planilha
     private fun corpoImportacao(base64: String, previsao: List<String>, donos: Map<String, String>) = objeto {
         put("arquivoBase64", base64)
