@@ -57,6 +57,9 @@ fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
     val nome = pessoas.dados?.firstOrNull { it.tipo == "eu" }?.nome ?: "Você"
     val nova = (estado as? EstadoAtualizacao.Disponivel)?.release?.versao ?: (estado as? EstadoAtualizacao.Pronta)?.release?.versao
 
+    var limpando by remember { mutableStateOf(false) }
+    var frase by remember { mutableStateOf("") }
+    var avisoLimpar by remember { mutableStateOf<String?>(null) }
     Tela {
         Topo("Perfil")
         Cartao {
@@ -97,9 +100,6 @@ fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
             Linha("Limpar tudo", "Apaga todos os lançamentos", Icones.Lixo, tag = "Cuidado", tagAlerta = true, aoTocar = { frase = ""; limpando = true })
         }
     }
-    var limpando by remember { mutableStateOf(false) }
-    var frase by remember { mutableStateOf("") }
-    var avisoLimpar by remember { mutableStateOf<String?>(null) }
     avisoLimpar?.let { m -> AlertDialog(onDismissRequest = { avisoLimpar = null }, containerColor = cores.surface, text = { Text(m, color = cores.ink) }, confirmButton = { TextButton(onClick = { avisoLimpar = null }) { Text("Ok") } }) }
     if (limpando) AlertDialog(
         onDismissRequest = { limpando = false },
