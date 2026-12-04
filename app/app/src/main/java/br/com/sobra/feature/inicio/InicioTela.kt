@@ -97,8 +97,8 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
 
         CargaView(pote.carga, aoTentarDeNovo = pote.recarregar) { r ->
             PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
-            if (r.pote.estado != "vazio") Cartao {
-                Rotulo("Como chegou nesse valor")
+            if (r.pote.estado != "vazio") Cartao(Modifier.clickable { ir(Destino.ComoChegou) }) {
+                Rotulo("Como chegou nesse valor  ·  toque para ver os detalhes")
                 LinhaValor("Entradas do mês", r.pote.entradas)
                 LinhaValor("Contas do mês (pagas ou não)", -r.pote.contas)
                 LinhaValor("Sobra", r.pote.sobra, negrito = true)

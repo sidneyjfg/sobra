@@ -166,6 +166,7 @@ private fun Principal(c: AppContainer) {
                 is Destino.RevisarCompras -> RevisarComprasTela(c, mes, recarga, ::voltar)
                 is Destino.Parcelados -> ParceladosTela(c, recarga, ::voltar, { pilha.add(Destino.ParceladoDetalhe(it)) }, { pilha.add(Destino.NovoParcelado) })
                 is Destino.ParceladoDetalhe -> ParceladoDetalheTela(c, topo.id, recarga, ::voltar)
+                is Destino.ComoChegou -> br.com.sobra.feature.inicio.ComoChegouTela(c, mes, recarga, ::voltar)
                 is Destino.Importar -> br.com.sobra.feature.extras.ImportarTela(c, mes, ::voltar)
                 is Destino.Atualizacao -> AtualizacaoTela(c.atualizador, ::voltar)
                 else -> {}
