@@ -24,6 +24,9 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+      - name: Gravar a versão (0.1.<build>)
+        working-directory: api
+        run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version
       - name: Montar o zip (sem node_modules nem segredos)
         working-directory: api
         run: zip -qr "$RUNNER_TEMP/api.zip" . -x 'node_modules/*' '.env' '.env.*' '!.env.example'

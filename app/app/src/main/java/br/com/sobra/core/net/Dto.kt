@@ -83,3 +83,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class ParceladosResposta(val planos: List<Parcelado> = emptyList(), val resumo: ResumoParcelados = ResumoParcelados())
 
 @Serializable data class ErroApi(val erro: String? = null, val detalhes: List<String>? = null)
+
+@Serializable data class SaudeResposta(val ok: Boolean = false, val versao: String? = null)

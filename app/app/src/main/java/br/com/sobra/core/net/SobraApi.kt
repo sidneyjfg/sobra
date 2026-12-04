@@ -85,7 +85,7 @@ class SobraApi(
     }
 
     private fun objeto(bloco: JsonObjectBuilder.() -> Unit): String = buildJsonObject(bloco).toString()
-    private suspend fun <T> get(caminho: String, s: KSerializer<T>): T = json.decodeFromString(s, enviar("GET", caminho))
+    private suspend fun <T> get(caminho: String, s: KSerializer<T>, autenticado: Boolean = true): T = json.decodeFromString(s, enviar("GET", caminho, autenticado = autenticado))
     private suspend fun <T> post(caminho: String, corpo: String, s: KSerializer<T>): T = json.decodeFromString(s, enviar("POST", caminho, corpo))
 
     // ---------- login
@@ -105,6 +105,7 @@ class SobraApi(
     }
 
     // ---------- Pote, contas e mês
+    suspend fun versaoDaApi(): String? = get("/health", SaudeResposta.serializer(), autenticado = false).versao
     suspend fun pote(mes: String): PoteResposta = get("/months/$mes/pote", PoteResposta.serializer())
     suspend fun contas(mes: String): ContasResposta = get("/months/$mes/bills", ContasResposta.serializer())
     suspend fun gerarProximoMes(mes: String): GerarResposta = post("/months/$mes/generate-next", "{}", GerarResposta.serializer())
