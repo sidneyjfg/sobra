@@ -14,6 +14,15 @@ import { transacoesRoutes } from './modules/transacoes/http/routes';
 import { contasRoutes } from './modules/contas/http/routes';
 import { parceladosRoutes } from './modules/parcelados/http/routes';
 import { poteRoutes } from './modules/pote/http/routes';
+import { categoriasRoutes } from './modules/categorias/http/routes';
+import { metasRoutes } from './modules/metas/http/routes';
+import { valesRoutes } from './modules/vales/http/routes';
+import { dividasRoutes } from './modules/dividas/http/routes';
+import { configRoutes } from './modules/config/http/routes';
+import { avisosRoutes } from './modules/avisos/http/routes';
+import { notificacoesRoutes } from './modules/notificacoes/http/routes';
+import type { Cofre } from './shared/cripto';
+import { fechamentoRoutes } from './modules/fechamento/http/routes';
 
 export interface Deps {
   db: Db;
@@ -22,6 +31,7 @@ export interface Deps {
   emailsPermitidos: string[];
   logger?: boolean;
   trustProxy?: boolean;
+  cofre: Cofre;
 }
 
 export async function buildApp(d: Deps) {
@@ -68,6 +78,14 @@ export async function buildApp(d: Deps) {
     await priv.register(contasRoutes(d.db));
     await priv.register(parceladosRoutes(d.db));
     await priv.register(poteRoutes(d.db));
+    await priv.register(categoriasRoutes(d.db));
+    await priv.register(metasRoutes(d.db));
+    await priv.register(valesRoutes(d.db));
+    await priv.register(dividasRoutes(d.db));
+    await priv.register(configRoutes(d.db));
+    await priv.register(fechamentoRoutes(d.db));
+    await priv.register(avisosRoutes(d.db));
+    await priv.register(notificacoesRoutes(d.db, d.cofre));
   });
   return app;
 }
