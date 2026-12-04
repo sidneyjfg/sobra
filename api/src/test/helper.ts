@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { buildApp } from '../app';
 import type { Db } from '../shared/db';
+import { criarCofre } from '../shared/cripto';
 
 const envolver = (p: { query: PGlite['query'] }): Db => ({
   query: async (sql, params) => ({ rows: (await p.query(sql, params as any[])).rows as any[] }),
@@ -16,6 +17,7 @@ export async function criarApp(emails = ['sidney@teste.com']) {
     db,
     jwtSecret: 'x'.repeat(40),
     emailsPermitidos: emails,
+    cofre: criarCofre(Buffer.alloc(32, 9).toString('base64')),
     verificarGoogle: async (t) => {
       if (!t.startsWith('ok:')) throw new Error('invalido');
       const email = t.slice(3);
