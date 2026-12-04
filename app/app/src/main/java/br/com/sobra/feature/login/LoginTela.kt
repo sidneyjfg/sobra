@@ -61,7 +61,6 @@ fun LoginTela(c: AppContainer) {
             }
         }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) { entrar(true) }
 
     Column(Modifier.fillMaxSize().background(cores.bg).padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
