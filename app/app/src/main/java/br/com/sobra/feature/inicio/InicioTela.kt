@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,9 +106,9 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
             }
             PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f))
+                Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f), c, mes, r.pote, "eu")
                 Box(Modifier.width(18.dp).height(2.dp).background(cores.primary))
-                Saldo("Saldo dela", r.pote.saldosPessoais.ela, Modifier.weight(1f))
+                Saldo("Saldo dela", r.pote.saldosPessoais.ela, Modifier.weight(1f), c, mes, r.pote, "ela")
             }
             if (pendentes.isNotEmpty()) {
                 val soma = pendentes.sumOf { it.valor }
@@ -176,10 +178,41 @@ private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "")
 }
 
 @Composable
-private fun Saldo(titulo: String, valor: Long, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(cores.surface).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Rotulo(titulo)
-        Text(Money.formatInteiro(valor), color = cores.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContainer, mes: String, pote: Pote, quem: String) {
+    var aberto by remember { mutableStateOf(false) }
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(cores.surface)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Rotulo(titulo)
+            Text(Money.formatInteiro(valor), color = if (valor < 0) cores.alert else cores.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(CircleShape).border(1.dp, cores.line, CircleShape).clickable { aberto = true },
+            contentAlignment = Alignment.Center,
+        ) { Text("i", color = cores.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+    }
+    if (aberto) {
+        val contas = carregador(mes) { c.api.contas(mes) }
+        val parte = if (quem == "eu") pote.saldos.eu else pote.saldos.ela
+        val dividasTotal = if (quem == "eu") pote.dividasDoMes.eu else pote.dividasDoMes.ela
+        val outros = parte - valor - dividasTotal
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            containerColor = cores.surface,
+            title = { Text(titulo, color = cores.ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Rotulo("Livre da casa ${Money.format(pote.livreReal)} ÷ 2")
+                    LinhaValor("Sua metade do Livre", parte, negrito = true)
+                    contas.dados?.dividas.orEmpty().filter { it.dono == quem }.forEach { d ->
+                        LinhaValor("− ${d.pessoa}${d.descricao?.let { " ($it)" } ?: ""}", -d.total)
+                    }
+                    if (outros != 0L) LinhaValor("− Metas e gastos pessoais", -outros)
+                    LinhaValor("Sobra para gastar", valor, negrito = true)
+                    Rotulo("Dívidas e gastos pessoais saem só de quem deve; o Livre da casa não muda.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { aberto = false }) { Text("Ok") } },
+        )
     }
 }
 
