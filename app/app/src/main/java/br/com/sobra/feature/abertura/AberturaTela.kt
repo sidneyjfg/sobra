@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,7 +82,7 @@ fun AberturaTela(aoTerminar: () -> Unit) {
             translate(size.width / 2f, size.height / 2f) {
                 val escala = k
                 val traco = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                androidx.compose.ui.graphics.drawscope.scale(escala, escala, pivot = Offset.Zero) {
+                scale(escala, escala, pivot = Offset.Zero) {
                     val quebra = faixa(p, 0.46f, 0.58f)
                     // brilho depois da quebra
                     val brilho = faixa(p, 0.5f, 0.64f) * (1f - faixa(p, 0.86f, 1f))
