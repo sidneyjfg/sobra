@@ -191,7 +191,7 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContain
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(cores.surface)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Rotulo(titulo)
-            Text(Money.formatInteiro(valor), color = if (valor < 0) cores.alert else cores.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(Money.formatInteiro(valor), color = if (valor < 0) cores.alert else cores.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         Box(
             Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(CircleShape).border(1.dp, cores.line, CircleShape).clickable { aberto = true },
@@ -232,7 +232,7 @@ private fun AtalhoChip(a: Atalho, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Text(a.rotulo, color = cores.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Text(a.valor, color = a.cor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(a.valor, color = a.cor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

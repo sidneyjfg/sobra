@@ -14,12 +14,8 @@ object Money {
         return (if (negativo) "-" else "") + "R$ $reais,$cents"
     }
 
-    /** Sem centavos, como o Pote do esboço: 796000 -> "R$ 7.960". */
-    fun formatInteiro(centavos: Long): String {
-        val negativo = centavos < 0
-        val reais = (abs(centavos) / 100).toString().reversed().chunked(3).joinToString(".").reversed()
-        return (if (negativo) "-" else "") + "R$ $reais"
-    }
+    /** Mantido por compatibilidade: agora também mostra os centavos. */
+    fun formatInteiro(centavos: Long): String = format(centavos)
 
     /** "1.234,56" -> 123456; "50" -> 5000; "50,5" -> 5050; texto inválido ou negativo -> null. */
     fun parse(texto: String): Long? {
