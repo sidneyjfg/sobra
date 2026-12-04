@@ -101,4 +101,16 @@ export const importacaoRoutes = (db: Db): FastifyPluginAsync => async (app) => {
     await auditar(db, 'importacao', { userId: req.user.sub, ip: req.ip, detalhe: r });
     return rep.code(201).send({ ...r, avisos: meses.flatMap((m) => m.avisos.map((a) => `${m.competencia}: ${a}`)) });
   });
+
+  // Zera os lançamentos (entradas, contas, compras, parcelados, dívidas, metas, vales, lembretes, fechamentos).
+  // Mantém login, pessoas, categorias e configurações. Exige a frase de confirmação.
+  app.post('/admin/limpar-tudo', { config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (req, rep) => {
+    const b = z.object({ confirmacao: z.literal('LIMPAR TUDO') }).parse(req.body);
+    void b;
+    const tabelas = ['voucher_moves', 'vouchers', 'schedule_occurrences', 'schedules', 'bill_instances', 'bills', 'installments', 'installment_plans',
+      'notification_captures', 'transactions', 'debt_payments', 'debts', 'goal_deposits', 'goals', 'month_closings', 'incomes', 'import_jobs'];
+    await db.tx(async (t) => { await t.query(`truncate table ${tabelas.join(', ')} restart identity`); });
+    await auditar(db, 'limpar_tudo', { userId: req.user.sub, ip: req.ip, detalhe: { tabelas: tabelas.length } });
+    return rep.code(200).send({ ok: true });
+  });
 };
