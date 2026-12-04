@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -127,10 +128,11 @@ class SobraApi(
     suspend fun apagarParcelado(id: String) { enviar("DELETE", "/installments/$id") }
 
     // ---------- lançamentos
-    suspend fun criarCompra(valor: Long, estabelecimento: String, dono: String, data: String, vencimento: String?, clientId: String) {
+    suspend fun criarCompra(valor: Long, estabelecimento: String, dono: String, data: String, vencimento: String?, clientId: String, categoriaId: String? = null) {
         enviar("POST", "/transactions", objeto {
             put("valor", valor); put("estabelecimento", estabelecimento); put("dono", dono); put("data", data)
             if (vencimento != null) put("vencimento", vencimento)
+            if (categoriaId != null) put("categoriaId", categoriaId)
             put("clientId", clientId)
         })
     }
@@ -141,6 +143,73 @@ class SobraApi(
     }
 
     // ---------- pessoas
+
+    // --- categorias, extrato, entradas
+    suspend fun categorias(mes: String): List<Categoria> = get("/months/$mes/categories", ListSerializer(Categoria.serializer()))
+    suspend fun criarCategoria(nome: String, limite: Long?) { enviar("POST", "/categories", objeto { put("nome", nome); if (limite != null) put("limiteMensal", limite) }) }
+    suspend fun mudarLimite(id: String, limite: Long?) { enviar("PATCH", "/categories/$id", objeto { if (limite != null) put("limiteMensal", limite) else put("limiteMensal", JsonNull) }) }
+    suspend fun transacoes(mes: String): List<Transacao> = get("/months/$mes/transactions", ListSerializer(Transacao.serializer()))
+    suspend fun confirmarCompra(id: String) { enviar("PATCH", "/transactions/$id", objeto { put("status", "confirmada") }) }
+    suspend fun apagarCompra(id: String) { enviar("DELETE", "/transactions/$id") }
+    suspend fun entradas(mes: String): List<EntradaDoMes> = get("/months/$mes/incomes", ListSerializer(EntradaDoMes.serializer()))
+
+    // --- contas fixas
+    suspend fun criarConta(nome: String, valor: Long, tipo: String, variavel: Boolean, diaVenc: Int, dono: String, inicio: String, fim: String?) {
+        enviar("POST", "/bills", objeto {
+            put("nome", nome); put("valorPadrao", valor); put("tipo", tipo); put("variavel", variavel)
+            put("diaVenc", diaVenc); put("dono", dono); put("inicio", inicio)
+            if (fim != null) put("fim", fim)
+        })
+    }
+
+    // --- dívidas
+    suspend fun dividas(): List<Divida> = get("/debts", ListSerializer(Divida.serializer()))
+    suspend fun criarDivida(pessoaId: String, forma: String, total: Long, descricao: String?, parcelas: Int?) {
+        enviar("POST", "/debts", objeto {
+            put("pessoaId", pessoaId); put("forma", forma); put("total", total)
+            if (!descricao.isNullOrBlank()) put("descricao", descricao)
+            if (parcelas != null) put("parcelas", parcelas)
+        })
+    }
+    suspend fun pagarDivida(id: String, valor: Long, data: String, clientId: String) {
+        enviar("POST", "/debts/$id/payments", objeto { put("valor", valor); put("data", data); put("clientId", clientId) })
+    }
+
+    // --- vales
+    suspend fun vales(): List<Vale> = get("/vouchers", ListSerializer(Vale.serializer()))
+    suspend fun criarVale(nome: String) { enviar("POST", "/vouchers", objeto { put("nome", nome) }) }
+    suspend fun movimentosDoVale(id: String): List<MovimentoVale> = get("/vouchers/$id/moves", ListSerializer(MovimentoVale.serializer()))
+    suspend fun moverVale(id: String, tipo: String, valor: Long, onde: String?, data: String, clientId: String) {
+        enviar("POST", "/vouchers/$id/moves", objeto {
+            put("tipo", tipo); put("valor", valor); put("data", data); put("clientId", clientId)
+            if (!onde.isNullOrBlank()) put("onde", onde)
+        })
+    }
+
+    // --- metas
+    suspend fun metas(): List<Meta> = get("/goals", ListSerializer(Meta.serializer()))
+    suspend fun criarMeta(nome: String, alvo: Long) { enviar("POST", "/goals", objeto { put("nome", nome); put("alvo", alvo) }) }
+    suspend fun depositarMeta(id: String, valor: Long, data: String, clientId: String) {
+        enviar("POST", "/goals/$id/deposits", objeto { put("valor", valor); put("data", data); put("clientId", clientId) })
+    }
+
+    // --- recebimentos (avisos)
+    suspend fun ocorrencias(mes: String): List<Ocorrencia> = get("/months/$mes/schedule-occurrences", ListSerializer(Ocorrencia.serializer()))
+    suspend fun informarOcorrencia(id: String, valor: Long, tipo: String) {
+        enviar("POST", "/schedule-occurrences/$id/informar", objeto { put("valor", valor); put("tipo", tipo) })
+    }
+    suspend fun criarLembrete(rotulo: String, dia: Int, pessoaId: String) {
+        enviar("POST", "/schedules", objeto { put("alvo", "income"); put("refId", pessoaId); put("rotulo", rotulo); put("diaDoMes", dia) })
+    }
+
+    // --- notificações capturadas
+    suspend fun capturas(): List<Captura> = get("/notifications/captures", ListSerializer(Captura.serializer()))
+    suspend fun apagarCaptura(id: String) { enviar("DELETE", "/notifications/captures/$id") }
+
+    // --- configurações
+    suspend fun configuracoes(): Configuracoes = get("/settings", Configuracoes.serializer())
+    suspend fun mudarTema(tema: String) { enviar("PATCH", "/settings", objeto { put("tema", tema) }) }
+
     suspend fun pessoas(): List<Pessoa> = get("/people", ListSerializer(Pessoa.serializer()))
     suspend fun criarPessoa(nome: String, tipo: String) { enviar("POST", "/people", objeto { put("nome", nome); put("tipo", tipo) }) }
 }

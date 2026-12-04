@@ -85,3 +85,27 @@ import kotlinx.serialization.Serializable
 @Serializable data class ErroApi(val erro: String? = null, val detalhes: List<String>? = null)
 
 @Serializable data class SaudeResposta(val ok: Boolean = false, val versao: String? = null)
+
+@Serializable data class Categoria(
+    val id: String, val nome: String, val limiteMensal: Long? = null, val gasto: Long = 0,
+    val nivel: String = "ok", val alerta80: Boolean = true, val alerta100: Boolean = true,
+)
+@Serializable data class Transacao(
+    val id: String, val valor: Long, val estabelecimento: String, val categoriaId: String? = null,
+    val dono: String = "casa", val data: String = "", val vencimento: String? = null,
+    val competencia: String = "", val origem: String = "manual", val status: String = "confirmada",
+)
+@Serializable data class EntradaDoMes(val id: String, val pessoa: String, val tipo: String, val valor: Long, val competencia: String = "", val recebidoEm: String = "")
+@Serializable data class Divida(
+    val id: String, val pessoaId: String, val pessoa: String, val forma: String, val total: Long, val saldo: Long,
+    val descricao: String? = null, val parcelas: Int? = null,
+)
+@Serializable data class Vale(val id: String, val nome: String, val saldo: Long = 0)
+@Serializable data class MovimentoVale(val id: String, val tipo: String, val valor: Long, val onde: String? = null, val data: String = "")
+@Serializable data class Meta(val id: String, val nome: String, val alvo: Long, val guardado: Long = 0, val falta: Long = 0)
+@Serializable data class Ocorrencia(val id: String, val rotulo: String, val alvo: String = "income", val diaDoMes: Int = 1, val informadoEm: String? = null)
+@Serializable data class Captura(
+    val id: String, val app: String? = null, val texto: String = "", val valor: Long? = null,
+    val estabelecimento: String? = null, val recebidoEm: String = "", val status: String = "",
+)
+@Serializable data class Configuracoes(val divisao: String = "meio", val tema: String = "sistema", val horaPadrao: String = "08:00")
