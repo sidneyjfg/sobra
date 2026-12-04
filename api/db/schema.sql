@@ -300,6 +300,34 @@ CREATE TABLE import_jobs (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+-- ---------- sessões (access token curto + refresh que gira) e auditoria
+CREATE TABLE sessions (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id     UUID NOT NULL,                       -- todos os refresh da mesma entrada
+  user_id       UUID NOT NULL REFERENCES users(id),
+  refresh_hash  TEXT NOT NULL UNIQUE,                -- SHA-256 do refresh; o valor real nunca é guardado
+  expires_at    TIMESTAMPTZ NOT NULL,
+  rotated_at    TIMESTAMPTZ,                         -- já trocado por um novo
+  revoked_at    TIMESTAMPTZ,                         -- logout ou roubo detectado
+  ip            TEXT,
+  user_agent    TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX sessions_family ON sessions (family_id);
+CREATE INDEX sessions_user ON sessions (user_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE audit_log (
+  id          BIGSERIAL PRIMARY KEY,
+  user_id     UUID,
+  evento      TEXT NOT NULL,                         -- login, login_negado, refresh_reuso, logout, apagou...
+  ip          TEXT,
+  detalhe     JSONB NOT NULL DEFAULT '{}',
+  criado_em   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX audit_log_evento ON audit_log (evento, criado_em DESC);
+
 -- ---------- updated_at automático em todas as tabelas que têm a coluna
 DO $$
 DECLARE t TEXT;
