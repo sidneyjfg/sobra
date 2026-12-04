@@ -116,7 +116,7 @@ Decisões de projeto: valores em **centavos inteiros** (nunca ponto flutuante), 
 Requisitos: Node 20+ e PostgreSQL.
 
 ```bash
-git clone https://github.com/<seu-usuario>/sobra.git
+git clone https://github.com/sidneyjfg/sobra.git
 cd sobra/api
 cp .env.example .env     # preencha com os seus valores; o .env nunca é versionado
 npm install
