@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/main.ts",
-    "start": "node --max-old-space-size=256 --import tsx --env-file=.env src/main.ts",
+    "start": "node --max-old-space-size=200 --import tsx src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -19,13 +19,16 @@
   "dependencies": {
     "@fastify/cors": "^10.1.0",
     "@fastify/helmet": "^13.2.0",
-    "@fastify/jwt": "^9.1.0",
+    "@fastify/jwt": "^10.2.9",
     "@fastify/rate-limit": "^10.3.0",
     "exceljs": "^4.4.0",
     "fastify": "^5.12.8",
-    "google-auth-library": "^9.15.1",
+    "google-auth-library": "^10.9.1",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

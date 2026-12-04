@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: Sobra API
+  version: 0.1.0
+  description: |
+    API do Sobra. Valores sempre em **centavos** (inteiros). Competência no formato `AAAA-MM`.
+    Tudo, menos `/health` e `/auth/google`, `/auth/refresh`, exige `Authorization: Bearer <accessToken>`.
+    Todo recurso tem DELETE (exclusão lógica; contas de um mês só têm exclusão da linha).
+servers: [{ url: https://sobraapi.shardweb.app }]
+security: [{ bearer: [] }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Erro: { type: object, properties: { erro: { type: string }, detalhes: { type: array, items: { type: string } } } }
+    Competencia: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: 2026-12 }
+    Centavos: { type: integer, minimum: 0, example: 34000 }
+    Dono: { type: string, enum: [casa, eu, ela] }
+    Tokens:
+      type: object
+      properties: { accessToken: { type: string }, refreshToken: { type: string }, expiresIn: { type: integer, example: 900 } }
+    Pote:
+      type: object
+      description: Saída do motor do Pote (entradas − contas = sobra; sobra − gastos casa − comprometido = livre).
+      properties:
+        estado: { type: string, enum: [vazio, normal, no_vermelho] }
+        entradas: { $ref: '#/components/schemas/Centavos' }
+        contas: { $ref: '#/components/schemas/Centavos' }
+        sobra: { type: integer }
+        gastosCasa: { $ref: '#/components/schemas/Centavos' }
+        livreReal: { type: integer }
+        livreSePendentesCorretos: { type: integer }
+        saldos: { type: object, properties: { eu: { type: integer }, ela: { type: integer } } }
+        saldosPessoais: { type: object, properties: { eu: { type: integer }, ela: { type: integer } } }
+        deficitParaProximo: { $ref: '#/components/schemas/Centavos' }
+    Parcelado:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        descricao: { type: string }
+        nParcelas: { type: integer }
+        valorParcela: { $ref: '#/components/schemas/Centavos' }
+        avista: { $ref: '#/components/schemas/Centavos' }
+        totalPago: { $ref: '#/components/schemas/Centavos' }
+        juros: { $ref: '#/components/schemas/Centavos' }
+        percentual: { type: number, example: 30.8 }
+        temJuros: { type: boolean }
+        pagas: { type: integer }
+        faltaPagar: { $ref: '#/components/schemas/Centavos' }
+        terminaEm: { $ref: '#/components/schemas/Competencia' }
+        cronograma:
+          type: array
+          items: { type: object, properties: { numero: { type: integer }, rotulo: { type: string, example: 3/10 }, competencia: { $ref: '#/components/schemas/Competencia' }, valor: { $ref: '#/components/schemas/Centavos' }, status: { type: string, enum: [aberta, paga] } } }
+  responses:
+    Apagado: { description: Apagado }
+    Erro: { description: Erro, content: { application/json: { schema: { $ref: '#/components/schemas/Erro' } } } }
+  parameters:
+    Mes: { name: mes, in: path, required: true, schema: { $ref: '#/components/schemas/Competencia' } }
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+paths:
+  /health: { get: { security: [], summary: 'Está no ar?', responses: { '200': { description: ok } } } }
+
+  /auth/google:
+    post:
+      security: []
+      summary: Troca o idToken do Google por access (15 min) + refresh (30 dias). Só e-mails permitidos. Limite de 10/min.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [idToken], properties: { idToken: { type: string } } } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }, '401': { $ref: '#/components/responses/Erro' }, '403': { $ref: '#/components/responses/Erro' } }
+  /auth/refresh:
+    post:
+      security: []
+      summary: Gira o refresh. O antigo morre; se um refresh usado reaparecer, a sessão inteira é derrubada.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [refreshToken], properties: { refreshToken: { type: string } } } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }, '401': { $ref: '#/components/responses/Erro' } }
+  /auth/logout: { post: { summary: 'Encerra esta sessão', responses: { '204': { description: ok } } } }
+  /auth/logout-all: { post: { summary: 'Encerra todas as sessões (use se um token vazou)', responses: { '204': { description: ok } } } }
+  /auth/sessions: { get: { summary: 'Aparelhos logados', responses: { '200': { description: ok } } } }
+
+  /months/{mes}/pote:
+    get:
+      summary: Início — o Pote do mês
+      parameters: [{ $ref: '#/components/parameters/Mes' }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { competencia: { type: string }, pote: { $ref: '#/components/schemas/Pote' } } } } } } }
+  /months/{mes}/generate-next:
+    post:
+      summary: Botão "Gerar próximo mês" — copia fixos em aberto e traz as parcelas. Repetir não duplica.
+      parameters: [{ $ref: '#/components/parameters/Mes' }]
+      responses: { '200': { description: '{ destino, jaExistia, contasCriadas[], parcelasCriadas, parcelasDoMes[] }' } }
+  /months/{mes}/close:
+    post: { summary: 'Fecha o mês e leva o déficit adiante', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '200': { description: ok } } }
+    delete: { summary: 'Reabre o mês', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } }
+
+  /months/{mes}/bills:
+    get: { summary: 'Contas e parcelas que pesam no mês', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '200': { description: '{ contas[], parcelas[] }' } } }
+  /bills:
+    post:
+      summary: Cria conta (fixa, dívida ou temporária) e a linha do mês de início
+      requestBody: { content: { application/json: { schema: { type: object, required: [nome, valorPadrao, tipo, diaVenc, inicio], properties: { nome: { type: string }, valorPadrao: { $ref: '#/components/schemas/Centavos' }, tipo: { type: string, enum: [fixa, divida, temporaria] }, variavel: { type: boolean }, diaVenc: { type: integer }, dono: { $ref: '#/components/schemas/Dono' }, inicio: { $ref: '#/components/schemas/Competencia' }, fim: { $ref: '#/components/schemas/Competencia' } } } } } }
+      responses: { '201': { description: criada } }
+  /bills/{id}:
+    patch: { summary: 'Edita a conta', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }
+    delete: { summary: 'Apaga a conta de todos os meses', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } }
+  /bill-instances/{id}:
+    patch: { summary: 'Informa o valor do mês / marca paga / volta para aberta', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }
+    delete: { summary: 'Tira a linha só deste mês', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } }
+
+  /installments:
+    get: { summary: 'Todos os parcelados, com juros e resumo (por mês, falta pagar, juros total)', responses: { '200': { description: ok } } }
+    post:
+      summary: Lança parcelado. Total pago = nParcelas × valorParcela; juros = total pago − valorAvista.
+      requestBody: { content: { application/json: { schema: { type: object, required: [descricao, valorAvista, nParcelas, valorParcela, primeiraCompetencia], properties: { descricao: { type: string }, valorAvista: { $ref: '#/components/schemas/Centavos' }, nParcelas: { type: integer, minimum: 2, maximum: 120 }, valorParcela: { $ref: '#/components/schemas/Centavos' }, primeiraCompetencia: { $ref: '#/components/schemas/Competencia' }, dono: { $ref: '#/components/schemas/Dono' } } } } } }
+      responses: { '201': { description: criado, content: { application/json: { schema: { $ref: '#/components/schemas/Parcelado' } } } } }
+  /installments/{id}:
+    get: { summary: 'Parcelado com cronograma mês a mês', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Parcelado' } } } } } }
+    delete: { summary: 'Apaga o parcelado inteiro', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } }
+  /installments/{id}/parcelas/{numero}:
+    patch: { summary: 'Marca a parcela como paga ou aberta', parameters: [{ $ref: '#/components/parameters/Id' }, { name: numero, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: ok } } }
+
+  /people: { get: { summary: Pessoas, responses: { '200': { description: ok } } }, post: { summary: 'Cria pessoa (tipo: eu, ela, terceiro; só um "eu" e uma "ela")', responses: { '201': { description: ok } } } }
+  /people/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+  /months/{mes}/incomes: { get: { summary: 'Entradas do mês', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '200': { description: ok } } } }
+  /incomes: { post: { summary: 'Lança entrada', responses: { '201': { description: ok } } } }
+  /incomes/{id}: { patch: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }, delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+  /months/{mes}/transactions: { get: { summary: 'Compras do mês', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '200': { description: ok } } } }
+  /transactions: { post: { summary: 'Lança compra (cartão: informe vencimento; clientId evita duplicar no sync)', responses: { '201': { description: 'ok, com possivelDuplicada' } } } }
+  /transactions/{id}: { patch: { summary: 'Classifica/edita', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }, delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+
+  /months/{mes}/categories: { get: { summary: 'Gasto por categoria e nível do limite (ok, aviso_80, estourou_100)', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '200': { description: ok } } } }
+  /categories: { post: { responses: { '201': { description: ok } } } }
+  /categories/{id}: { patch: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }, delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+
+  /goals: { get: { responses: { '200': { description: ok } } }, post: { responses: { '201': { description: ok } } } }
+  /goals/{id}: { patch: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }, delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+  /goals/{id}/deposits: { post: { summary: 'Depósito (sai do saldo de "eu")', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '201': { description: ok } } } }
+  /goal-deposits/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+
+  /vouchers: { get: { responses: { '200': { description: ok } } }, post: { responses: { '201': { description: ok } } } }
+  /vouchers/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+  /vouchers/{id}/moves: { get: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }, post: { summary: 'caiu / usei (recusa saldo negativo)', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '201': { description: ok } } } }
+  /voucher-moves/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+
+  /debts: { get: { responses: { '200': { description: ok } } }, post: { responses: { '201': { description: ok } } } }
+  /debts/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+  /debts/{id}/payments: { post: { summary: 'Pagamento (não passa do saldo)', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '201': { description: ok } } } }
+  /debt-payments/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+
+  /schedules: { get: { summary: 'Agenda de recebimentos', responses: { '200': { description: ok } } }, post: { responses: { '201': { description: ok } } } }
+  /schedules/{id}: { patch: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }, delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+  /months/{mes}/schedule-occurrences: { get: { summary: 'Avisos do mês', parameters: [{ $ref: '#/components/parameters/Mes' }], responses: { '200': { description: ok } } } }
+  /schedule-occurrences/{id}/informar: { post: { summary: 'Informa o valor, lança a entrada e para os avisos', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: ok } } } }
+
+  /notifications/capture: { post: { summary: 'O app envia o texto da notificação do banco. Promoção é ignorada; compra vira pendente. Texto guardado cifrado.', responses: { '201': { description: ok } } } }
+  /notifications/captures: { get: { responses: { '200': { description: ok } } } }
+  /notifications/captures/{id}: { delete: { parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { $ref: '#/components/responses/Apagado' } } } }
+
+  /imports/preview: { post: { summary: 'Prévia da planilha .xlsx (base64, máx. 5 MB). Não grava.', responses: { '200': { description: ok } } } }
+  /imports/confirm: { post: { summary: 'Grava o que não foi desmarcado. Repetir não duplica.', responses: { '201': { description: ok } } } }
+
+  /settings: { get: { responses: { '200': { description: ok } } }, patch: { responses: { '200': { description: ok } } } }
+  /devices:
+    post: { summary: 'Cadastra o aparelho para avisos push', responses: { '204': { description: ok } } }
+    delete: { summary: 'Remove o aparelho', responses: { '204': { $ref: '#/components/responses/Apagado' } } }

@@ -1,0 +1,7 @@
+DISPLAY_NAME=sobra-api
+DESCRIPTION=API do Sobra (controle de gastos do casal)
+LANGUAGE=node
+MEMORY=512
+VERSION=recommended
+SUBDOMAIN=sobraapi
+CUSTOM_COMMAND=npm install --omit=dev && npm run start
