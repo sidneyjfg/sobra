@@ -244,10 +244,11 @@ fun CampoDinheiro(valor: String, aoMudar: (String) -> Unit, rotulo: String, modi
 }
 
 @Composable
-fun CampoTexto(valor: String, aoMudar: (String) -> Unit, rotulo: String, modifier: Modifier = Modifier, numero: Boolean = false) {
+fun CampoTexto(valor: String, aoMudar: (String) -> Unit, rotulo: String, modifier: Modifier = Modifier, numero: Boolean = false, senha: Boolean = false) {
     OutlinedTextField(
         value = valor, onValueChange = aoMudar, label = { Text(rotulo) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = if (numero) KeyboardType.Number else KeyboardType.Text),
+        keyboardOptions = KeyboardOptions(keyboardType = if (numero) KeyboardType.Number else if (senha) KeyboardType.Password else KeyboardType.Text),
+        visualTransformation = if (senha) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         shape = RoundedCornerShape(14.dp), colors = camposCores(),
         modifier = modifier.fillMaxWidth(),
     )
