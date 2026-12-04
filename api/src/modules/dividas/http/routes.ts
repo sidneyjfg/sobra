@@ -21,16 +21,37 @@ export const dividasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
       `insert into debts (person_id, forma, total, saldo, descricao, parcelas, dono, origem, vence) values ($1,$2,$3,$3,$4,$5,$6,$7,$8) returning id`,
       [b.pessoaId, b.forma, b.total, b.descricao ?? null, b.parcelas ?? null, b.dono, b.origem ?? null, b.vence ?? null])).rows[0]);
   });
-  // Ajusta quem paga e os meses (para dívidas criadas antes desses campos existirem).
+  // Edita a dívida (inclusive paga): valor, forma, descrição, quem paga e meses. O saldo é recalculado pelos pagamentos que existem.
   app.patch('/debts/:id', async (req) => {
     const { id } = idParams.parse(req.params);
-    const b = z.object({ dono: z.enum(['eu', 'ela']).optional(), origem: competencia.nullable().optional(), vence: competencia.nullable().optional(), descricao: z.string().max(100).optional() }).parse(req.body);
-    const r = await db.query(
-      `update debts set dono = coalesce($2, dono), origem = case when $3::boolean then $4 else origem end,
-         vence = case when $5::boolean then $6 else vence end, descricao = coalesce($7, descricao)
-       where id = $1 and deleted_at is null returning id`,
-      [id, b.dono ?? null, b.origem !== undefined, b.origem ?? null, b.vence !== undefined, b.vence ?? null, b.descricao ?? null]);
-    if (!r.rows.length) throw naoEncontrado('Dívida');
+    const b = z.object({
+      dono: z.enum(['eu', 'ela']).optional(), origem: competencia.nullable().optional(), vence: competencia.nullable().optional(),
+      descricao: z.string().max(100).nullable().optional(), total: centavos.optional(), forma: z.enum(['cartao', 'pix']).optional(),
+    }).parse(req.body);
+    await db.tx(async (t) => {
+      const d = await t.query<any>(`select total from debts where id = $1 and deleted_at is null for update`, [id]);
+      if (!d.rows.length) throw naoEncontrado('Dívida');
+      const pago = n((await t.query<any>(`select coalesce(sum(valor),0) as s from debt_payments where debt_id = $1 and deleted_at is null`, [id])).rows[0].s);
+      const total = b.total ?? n(d.rows[0].total);
+      if (total < pago) throw new ErroApp(409, 'O valor total não pode ser menor que o que já foi pago. Reabra a dívida antes.');
+      await t.query(
+        `update debts set dono = coalesce($2::text, dono), origem = case when $3::boolean then $4::text::competencia else origem end,
+           vence = case when $5::boolean then $6::text::competencia else vence end, descricao = case when $7::boolean then $8::text else descricao end,
+           forma = coalesce($9::text, forma), total = $10::bigint, saldo = $10::bigint - $11::bigint where id = $1`,
+        [id, b.dono ?? null, b.origem !== undefined, b.origem ?? null, b.vence !== undefined, b.vence ?? null,
+          b.descricao !== undefined, b.descricao ?? null, b.forma ?? null, total, pago]);
+    });
+    return { id };
+  });
+  // Desfaz todos os pagamentos: a dívida volta a ficar em aberto, sem criar nada novo.
+  app.post('/debts/:id/reopen', async (req) => {
+    const { id } = idParams.parse(req.params);
+    await db.tx(async (t) => {
+      const d = await t.query(`select 1 from debts where id = $1 and deleted_at is null for update`, [id]);
+      if (!d.rows.length) throw naoEncontrado('Dívida');
+      await t.query(`update debt_payments set deleted_at = now() where debt_id = $1 and deleted_at is null`, [id]);
+      await t.query(`update debts set saldo = total where id = $1`, [id]);
+    });
     return { id };
   });
   rotaApagar(app, db, '/debts', 'debts', 'Dívida');
