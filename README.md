@@ -46,11 +46,15 @@ Exemplo real dos testes: entradas R$ 14.800, contas R$ 6.200, comprometido R$ 64
 - Pote do mês com Livre, comprometido e saldo de cada pessoa
 - Compras lidas automaticamente das notificações de **qualquer banco** (promoções são ignoradas) e enviadas para revisão
 - Lançamento manual, parcelado e detecção de compra duplicada
+- Parcelados com **juros destacado** (valor à vista × total pago), cronograma mês a mês e botão **Gerar próximo mês** que já traz as próximas parcelas
 - Contas fixas, variáveis e temporárias, com aviso de "falta informar o valor"
 - Recebimentos (salário, 13º, vales) com lembrete diário às 8h até você informar o valor
 - Dívidas por pessoa (cartão ou Pix), metas e limite por categoria (aviso em 80% e 100%)
 - Funciona **sem internet**: lança no aparelho e sincroniza depois, sem duplicar
 - Tema claro e escuro
+- Mostra a versão instalada e **atualiza sozinho** pelas releases do GitHub (veja [`docs/atualizacao-do-app.md`](docs/atualizacao-do-app.md))
+
+**Baixar o APK:** [Sobra.apk (última versão)](https://github.com/sidneyjfg/sobra/releases/latest/download/Sobra.apk)
 
 <div align="center">
 <img src="docs/telas/contas.png" width="200" alt="Contas">
