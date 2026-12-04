@@ -96,16 +96,13 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
         exec.aviso?.let { Text(it, color = cores.alert) }
 
         CargaView(pote.carga, aoTentarDeNovo = pote.recarregar) { r ->
-            PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
-            if (r.pote.estado != "vazio") Cartao(Modifier.clickable { ir(Destino.ComoChegou) }) {
-                Rotulo("Como chegou nesse valor  ·  toque para ver os detalhes")
-                LinhaValor("Entradas do mês", r.pote.entradas)
-                LinhaValor("Contas do mês (pagas ou não)", -r.pote.contas)
-                LinhaValor("Sobra", r.pote.sobra, negrito = true)
-                LinhaValor("Gastos da casa", -r.pote.gastosCasa)
-                LinhaValor("Comprometido", -r.pote.comprometido.total)
-                LinhaValor("Livre", r.pote.livreReal, negrito = true)
+            if (r.pote.estado != "vazio") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).background(cores.surface).border(1.dp, cores.line, CircleShape).clickable { ir(Destino.ComoChegou) },
+                    contentAlignment = Alignment.Center,
+                ) { Text("i", color = cores.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
             }
+            PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f))
                 Box(Modifier.width(18.dp).height(2.dp).background(cores.primary))
