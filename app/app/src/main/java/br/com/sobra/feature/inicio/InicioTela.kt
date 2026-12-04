@@ -126,13 +126,21 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
             }
         }
 
-        val aPagar = contas.dados?.let { d ->
-            d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
-        }
         val atalhos = buildList<Atalho> {
-            if (aPagar != null) add(Atalho("A pagar", Money.formatInteiro(aPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) })
+            contas.dados?.let { d ->
+                val pendente = d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
+                val pago = d.contas.filter { it.status == "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status == "paga" }.sumOf { it.valor }
+                if (pendente > 0 || pago == 0L) add(Atalho("A pagar", Money.formatInteiro(pendente), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) })
+                else add(Atalho("Pago", Money.formatInteiro(pago), cores.primary) { ir(Destino.IrParaAba(Aba.Contas)) })
+            }
             vales.dados?.let { v -> add(Atalho("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) }) }
-            dividas.dados?.let { d -> add(Atalho("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) }) }
+            val doMes = contas.dados?.dividas.orEmpty()
+            if (doMes.isNotEmpty()) {
+                // dívidas que caem neste mês, somando as suas e as dela
+                val faltaPagar = doMes.sumOf { it.saldo }
+                if (faltaPagar > 0) add(Atalho("Dívidas", Money.formatInteiro(faltaPagar), cores.alert) { ir(Destino.IrParaAba(Aba.Dividas)) })
+                else add(Atalho("Dívidas pagas", Money.formatInteiro(doMes.sumOf { it.total }), cores.primary) { ir(Destino.IrParaAba(Aba.Dividas)) })
+            } else dividas.dados?.let { d -> add(Atalho("Dívidas", Money.formatInteiro(d.sumOf { it.saldo }), cores.muted) { ir(Destino.IrParaAba(Aba.Dividas)) }) }
             metas.dados.orEmpty().forEach { m ->
                 val pct = if (m.alvo > 0) (m.guardado * 100 / m.alvo) else 0
                 add(Atalho(m.nome, "$pct%", cores.secondary) { ir(Destino.Metas) })
