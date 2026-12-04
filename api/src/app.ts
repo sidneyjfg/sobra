@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { VERSAO_API } from './versao';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import { ZodError } from 'zod';
@@ -59,7 +60,7 @@ export async function buildApp(d: Deps) {
     return rep.code(500).send({ erro: 'Erro interno' });
   });
 
-  app.get('/health', async () => ({ ok: true }));
+  app.get('/health', async () => ({ ok: true, versao: VERSAO_API }));
   await app.register(authRoutes(d.db, d.verificarGoogle, d.emailsPermitidos));
 
   // tudo daqui para baixo exige login

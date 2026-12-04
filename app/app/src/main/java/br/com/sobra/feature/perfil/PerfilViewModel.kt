@@ -16,7 +16,13 @@ class PerfilViewModel(private val api: SobraApi, private val tokens: TokenStore)
     private val _pessoas = MutableStateFlow<Carga<List<Pessoa>>>(Carga.Carregando)
     val pessoas: StateFlow<Carga<List<Pessoa>>> = _pessoas.asStateFlow()
 
-    init { viewModelScope.launch { _pessoas.value = carregar { api.pessoas() } } }
+    private val _versaoApi = MutableStateFlow("…")
+    val versaoApi: StateFlow<String> = _versaoApi.asStateFlow()
+
+    init {
+        viewModelScope.launch { _pessoas.value = carregar { api.pessoas() } }
+        viewModelScope.launch { _versaoApi.value = try { api.versaoDaApi() ?: "desconhecida" } catch (e: Exception) { "indisponível" } }
+    }
 
     /** Avisa o servidor (que derruba a sessão) e limpa os tokens daqui, mesmo se a rede falhar. */
     fun sair(todos: Boolean) {

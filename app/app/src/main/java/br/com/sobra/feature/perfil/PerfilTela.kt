@@ -34,6 +34,7 @@ import br.com.sobra.core.update.EstadoAtualizacao
 fun PerfilTela(container: AppContainer) {
     val vm = viewModel { PerfilViewModel(container.api, container.tokens) }
     val pessoas by vm.pessoas.collectAsStateWithLifecycle()
+    val versaoApi by vm.versaoApi.collectAsStateWithLifecycle()
     val estado by container.atualizador.estado.collectAsStateWithLifecycle()
     val atualizador = container.atualizador
 
@@ -43,6 +44,7 @@ fun PerfilTela(container: AppContainer) {
         Cartao(Modifier.padding(top = 12.dp)) {
             Text("Versão do app", style = MaterialTheme.typography.labelMedium)
             Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Versão da API: $versaoApi", style = MaterialTheme.typography.bodySmall)
             when (val e = estado) {
                 is EstadoAtualizacao.Ocioso, is EstadoAtualizacao.EmDia -> {
                     Text(if (e is EstadoAtualizacao.EmDia) "Você está na versão mais nova." else "Ainda não verifiquei.", modifier = Modifier.padding(top = 4.dp))
