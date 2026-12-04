@@ -39,6 +39,7 @@ import br.com.sobra.core.net.Pote
 import br.com.sobra.core.ui.BotaoPrimario
 import br.com.sobra.core.ui.CampoTexto
 import br.com.sobra.core.ui.CargaView
+import br.com.sobra.core.ui.LinhaValor
 import br.com.sobra.core.ui.Cartao
 import br.com.sobra.core.ui.Icones
 import br.com.sobra.core.ui.Rotulo
@@ -96,6 +97,15 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
 
         CargaView(pote.carga, aoTentarDeNovo = pote.recarregar) { r ->
             PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
+            if (r.pote.estado != "vazio") Cartao {
+                Rotulo("Como chegou nesse valor")
+                LinhaValor("Entradas do mês", r.pote.entradas)
+                LinhaValor("Contas do mês (pagas ou não)", -r.pote.contas)
+                LinhaValor("Sobra", r.pote.sobra, negrito = true)
+                LinhaValor("Gastos da casa", -r.pote.gastosCasa)
+                LinhaValor("Comprometido", -r.pote.comprometido.total)
+                LinhaValor("Livre", r.pote.livreReal, negrito = true)
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f))
                 Box(Modifier.width(18.dp).height(2.dp).background(cores.primary))
