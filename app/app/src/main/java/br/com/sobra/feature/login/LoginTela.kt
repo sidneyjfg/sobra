@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
@@ -65,7 +66,7 @@ fun LoginTela(c: AppContainer) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(cores.bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+    Column(Modifier.fillMaxSize().background(cores.bg).imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(cores.primary), contentAlignment = Alignment.Center) {
                 Text("S", color = cores.onPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)

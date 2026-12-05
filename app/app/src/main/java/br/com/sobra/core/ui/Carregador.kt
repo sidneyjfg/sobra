@@ -21,7 +21,8 @@ class Carregador<T>(val carga: Carga<T>, val recarregar: () -> Unit) {
 /** Carrega dados da API quando [chave] muda; `recarregar()` busca de novo. */
 @Composable
 fun <T> carregador(chave: Any?, bloco: suspend () -> T): Carregador<T> {
-    var estado by remember(chave) { mutableStateOf<Carga<T>>(Carga.Carregando) }
+    // Mantém os dados antigos na tela enquanto busca os novos: assim a lista não some nem volta ao topo.
+    var estado by remember { mutableStateOf<Carga<T>>(Carga.Carregando) }
     var n by remember(chave) { mutableStateOf(0) }
     LaunchedEffect(chave, n) { estado = carregar(bloco) }
     return Carregador(estado) { n++ }

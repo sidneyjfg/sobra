@@ -173,9 +173,10 @@ fun Etiqueta(texto: String, alerta: Boolean = false) {
 
 @Composable
 fun LinhaValor(rotulo: String, centavos: Long, cor: Color = Color.Unspecified, negrito: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(rotulo, color = cores.ink, fontSize = 14.sp)
-        Text(Money.format(centavos), color = if (cor == Color.Unspecified) cores.ink else cor, fontWeight = if (negrito) FontWeight.Bold else FontWeight.Normal)
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        // O nome ocupa o espaço que sobra e quebra em linhas; o valor nunca quebra.
+        Text(rotulo, color = cores.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(Money.format(centavos), color = if (cor == Color.Unspecified) cores.ink else cor, fontWeight = if (negrito) FontWeight.Bold else FontWeight.Normal, softWrap = false, maxLines = 1)
     }
 }
 
