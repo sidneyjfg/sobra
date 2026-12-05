@@ -187,7 +187,7 @@ private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "")
                 if (base > 0 && estimado != null) {
                     val est = estimado
                     val sobraEst = (base - p.contas).coerceAtLeast(1L)
-                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Estimado com base em $mesAnterior", "salário do mês ainda não lançado", (est.toFloat() / base.toFloat()).coerceIn(0f, 1f), est < 0)
+                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Base: $mesAnterior", "salário não lançado", (est.toFloat() / base.toFloat()).coerceIn(0f, 1f), est < 0)
                 } else PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
             }
             "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.entradas)} de salários", 0.04f, true)
