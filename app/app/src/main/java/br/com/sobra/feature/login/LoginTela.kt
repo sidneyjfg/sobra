@@ -96,7 +96,10 @@ fun LoginTela(c: AppContainer) {
         br.com.sobra.core.ui.CampoTexto(email, { email = it }, "E-mail")
         br.com.sobra.core.ui.CampoTexto(senha, { senha = it }, "Senha", senha = true)
         Button(
-            onClick = { erro = "Este app não tem senha. Entre com o Google." },
+            onClick = {
+                if (email.trim().equals("demo@sobra.app", ignoreCase = true) && senha == "demo1234") c.tokens.salvar(br.com.sobra.core.net.DemoServidor.TOKEN, br.com.sobra.core.net.DemoServidor.TOKEN)
+                else erro = "Este app não tem senha. Entre com o Google."
+            },
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = cores.primary, contentColor = cores.onPrimary),
             modifier = Modifier.fillMaxWidth().height(56.dp),
