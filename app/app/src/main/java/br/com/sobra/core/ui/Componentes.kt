@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,14 +115,17 @@ fun Linha(
     tagAlerta: Boolean = false,
     valor: String? = null,
     valorCor: Color = Color.Unspecified,
+    dono: String? = null,
     aoTocar: (() -> Unit)? = null,
 ) {
     val m = Modifier.fillMaxWidth().heightIn(min = 56.dp).let { if (aoTocar != null) it.clickable(onClick = aoTocar) else it }
     Column {
+        val corD = dono?.let { corDoDono(it) }
         Row(m.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (corD != null) Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(corD))
             if (icone != null) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(cores.soft), contentAlignment = Alignment.Center) {
-                    Icon(icone, contentDescription = null, tint = cores.primary, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(corD?.copy(alpha = 0.16f) ?: cores.soft), contentAlignment = Alignment.Center) {
+                    Icon(icone, contentDescription = null, tint = corD ?: cores.primary, modifier = Modifier.size(20.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -128,10 +133,31 @@ fun Linha(
                 if (!subtitulo.isNullOrBlank()) Text(subtitulo, color = cores.muted, fontSize = 13.sp)
             }
             if (tag != null) Etiqueta(tag, tagAlerta)
+            if (dono != null) EtiquetaDono(dono)
             if (valor != null) Text(valor, color = if (valorCor == Color.Unspecified) cores.ink else valorCor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(cores.line))
     }
+}
+
+/** Cor de cada dono: casa = verde, eu = azul, ela = rosa. */
+@Composable
+fun corDoDono(dono: String): Color {
+    val escuro = cores.bg.luminance() < 0.5f
+    return when (dono) {
+        "eu" -> if (escuro) Color(0xFF7DB8FF) else Color(0xFF1D4ED8)
+        "ela" -> if (escuro) Color(0xFFF9A8D4) else Color(0xFFBE185D)
+        else -> cores.primary
+    }
+}
+
+@Composable
+fun EtiquetaDono(dono: String) {
+    val cor = corDoDono(dono)
+    Text(
+        when (dono) { "eu" -> "Meu"; "ela" -> "Dela"; else -> "Casa" }, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = cor,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(cor.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 @Composable

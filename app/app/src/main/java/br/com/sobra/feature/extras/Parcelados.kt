@@ -59,7 +59,7 @@ fun ParceladosTela(c: AppContainer, recarga: Int, aoVoltar: () -> Unit, abrir: (
                             "${p.nParcelas}x de ${Money.format(p.valorParcela)} · ${p.pagas}/${p.nParcelas} pagas" + (p.terminaEm?.let { " · até ${Competencia.rotulo(it)}" } ?: ""),
                             Icones.Carrinho,
                             tag = if (p.temJuros) "Juros ${Money.format(p.juros)} (+${Money.percentual(p.percentual)})" else null, tagAlerta = true,
-                            valor = Money.format(p.faltaPagar), aoTocar = { abrir(p.id) },
+                            valor = Money.format(p.faltaPagar), dono = p.dono, aoTocar = { abrir(p.id) },
                         )
                     }
                 }

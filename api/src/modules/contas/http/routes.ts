@@ -41,7 +41,7 @@ export const contasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
       parcelas: doMes.filter((p) => porPlano.has(p.planoId)).map((p) => ({
         planoId: p.planoId, descricao: porPlano.get(p.planoId)!.descricao, numero: p.numero,
         total: porPlano.get(p.planoId)!.nParcelas, rotulo: `${p.numero}/${porPlano.get(p.planoId)!.nParcelas}`,
-        valor: p.valor, status: p.status,
+        valor: p.valor, status: p.status, dono: porPlano.get(p.planoId)!.dono ?? 'casa',
       })),
     };
   });
