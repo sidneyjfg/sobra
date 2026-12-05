@@ -11,9 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -24,7 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -70,23 +71,26 @@ fun PoteVisual(rotuloTopo: String, valor: Long, linhaA: String, linhaB: String, 
             }
             drawCircle(liquido, radius = r - 1f, style = Stroke(width = 4f))
         }
-        // Texto sempre sobre uma "pílula" sólida do tom da tela: lê bem no claro e no escuro, com ou sem água por trás.
-        Column(
-            Modifier.align(Alignment.TopCenter).padding(top = 34.dp)
-                .clip(RoundedCornerShape(18.dp)).background(c.surface.copy(alpha = 0.92f)).padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(rotuloTopo, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(Money.format(valor), color = c.ink, fontSize = if (Money.format(valor).length > 12) 28.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        // Letras com contorno na cor do fundo da tela: aparecem bem sobre o líquido e sobre o fundo, e na linha entre os dois.
+        Column(Modifier.align(Alignment.TopCenter).padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            TextoContorno(rotuloTopo, c.muted, c.surface, 13.sp, FontWeight.SemiBold)
+            TextoContorno(Money.format(valor), c.ink, c.surface, if (Money.format(valor).length > 12) 28.sp else 34.sp, FontWeight.Bold, maxLines = 1)
         }
-        val textoBase = c.ink
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp)
-                .clip(RoundedCornerShape(14.dp)).background(c.surface.copy(alpha = 0.92f)).padding(horizontal = 12.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(linhaA, color = textoBase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(linhaB, color = textoBase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            TextoContorno(linhaA, c.ink, c.surface, 13.sp, FontWeight.SemiBold)
+            TextoContorno(linhaB, c.ink, c.surface, 13.sp, FontWeight.SemiBold)
         }
+    }
+}
+
+/** Texto com contorno: primeiro o traço grosso na cor do fundo, depois o preenchimento por cima. */
+@Composable
+private fun TextoContorno(texto: String, cor: Color, contorno: Color, tamanho: TextUnit, peso: FontWeight, maxLines: Int = Int.MAX_VALUE) {
+    Box {
+        Text(
+            texto, color = contorno, fontSize = tamanho, fontWeight = peso, textAlign = TextAlign.Center, maxLines = maxLines, softWrap = maxLines != 1,
+            style = TextStyle(drawStyle = Stroke(width = tamanho.value * 0.36f, join = StrokeJoin.Round)),
+        )
+        Text(texto, color = cor, fontSize = tamanho, fontWeight = peso, textAlign = TextAlign.Center, maxLines = maxLines, softWrap = maxLines != 1)
     }
 }
