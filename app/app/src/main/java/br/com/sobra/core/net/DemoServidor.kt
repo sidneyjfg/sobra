@@ -55,15 +55,16 @@ object DemoServidor {
         val hoje = Competencia.atual()
         val eu = Pessoa(id(), "Rafa", "eu"); val ela = Pessoa(id(), "Bia", "ela"); val tio = Pessoa(id(), "Tio Beto", "outro")
         pessoas += listOf(eu, ela, tio)
-        for (d in -2..1) {
+        for (d in -11..1) {
             val m = mes(hoje, d)
-            entradas += Entrada(id(), "eu", "salario", 600000, m, "$m-05")
-            entradas += Entrada(id(), "ela", "salario", 500000, m, "$m-07")
+            entradas += Entrada(id(), "eu", "salario", if (d < -6) 580000 else 600000, m, "$m-05")
+            entradas += Entrada(id(), "ela", "salario", if (d < -6) 480000 else 500000, m, "$m-07")
+            if (d == -1 || d == -6) entradas += Entrada(id(), "eu", "extra", 80000, m, "$m-20")
         }
         fun conta(nome: String, valor: Long, dia: Int, dono: String = "casa", variavel: Boolean = false): Conta {
             val c = Conta(id(), nome, "fixa", variavel, dono, dia, valor)
             contas += c
-            for (d in -2..3) {
+            for (d in -11..3) {
                 val m = mes(hoje, d)
                 val paga = d < 0 || (d == 0 && dia < java.time.LocalDate.now().dayOfMonth)
                 instancias += Instancia(id(), c.id, m, valor, variavel && d >= 0, if (paga) "paga" else "aberta", if (paga) "$m-%02d".format(dia) else null)
@@ -85,10 +86,19 @@ object DemoServidor {
             }
             planos += Plano(id(), desc, dono, n, parcela, parcela * n, ps)
         }
+        plano("Fogão", "casa", 6, 19000, 9)
+        plano("Geladeira", "casa", 12, 24000, 8)
         plano("Sofá", "casa", 10, 28000, 3)
         plano("Curso de inglês", "eu", 6, 15000, 1)
         dividas += Divida(id(), tio.id, tio.nome, "pix", 120000, 80000, "Empréstimo do notebook", null, "eu", mes(hoje, -2), hoje)
         dividas += Divida(id(), tio.id, tio.nome, "cartao", 60000, 60000, "Presente de aniversário", 3, "ela", hoje, mes(hoje, 1))
+        for (d in -11..-1) {
+            val m = mes(hoje, d)
+            compras += Transacao(id(), 36000 + (d * 700L), "Mercado", null, "casa", "$m-10", null, m)
+            compras += Transacao(id(), 12000 + (d * 300L), "Restaurante", null, "eu", "$m-18", null, m)
+            if (d % 2 == 0) compras += Transacao(id(), 8000, "Farmácia", null, "casa", "$m-22", null, m)
+        }
+        dividas += Divida(id(), tio.id, tio.nome, "pix", 90000, 0, "Conserto do carro", null, "eu", mes(hoje, -9), mes(hoje, -6))
         val h = Competencia.hoje()
         compras += Transacao(id(), 38000, "Mercado", null, "casa", h, null, hoje)
         compras += Transacao(id(), 9500, "Farmácia", null, "casa", h, null, hoje)
