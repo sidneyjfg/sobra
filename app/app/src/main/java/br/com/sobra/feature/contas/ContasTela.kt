@@ -110,7 +110,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                     contas.forEach { ct ->
                         Linha(
                             titulo = ct.nome,
-                            subtitulo = "${ct.tipo.replaceFirstChar { it.uppercase() }} · dia ${ct.diaVenc}",
+                            subtitulo = "dia ${ct.diaVenc}",
                             dono = ct.dono,
                             icone = iconeDe(ct.nome, ct.tipo),
                             tag = when (ct.status) { "paga" -> "Pago"; "falta_valor" -> "Falta valor"; else -> null },
