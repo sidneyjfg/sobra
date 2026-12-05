@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../../../shared/db';
 import { centavos, competencia, dono, idParams } from '../../../shared/schemas';
-import { naoEncontrado } from '../../../shared/erros';
+import { ErroApp, naoEncontrado } from '../../../shared/erros';
 import { criarParcelas, jurosDoPlano, montarPlano, type Parcela, type Plano } from '../../contas/domain/parcelamento';
 import { carregarParcelados } from './repo';
 
@@ -53,14 +53,16 @@ export const parceladosRoutes = (db: Db): FastifyPluginAsync => async (app) => {
     const b = z.object({
       descricao: z.string().min(1).max(80), valorAvista: centavos, nParcelas: z.number().int().min(2).max(120),
       valorParcela: centavos, primeiraCompetencia: competencia, dono: dono.default('casa'),
+      parcelaAtual: z.number().int().min(1).default(1),
     }).parse(req.body);
+    if (b.parcelaAtual > b.nParcelas) throw new ErroApp(400, 'A parcela atual não pode passar do total de parcelas.');
     const id = await db.tx(async (t) => {
       const base = montarPlano({ id: '', descricao: b.descricao, valorAvista: b.valorAvista, nParcelas: b.nParcelas, valorParcela: b.valorParcela });
       const r = await t.query<{ id: string }>(
         `insert into installment_plans (descricao, valor_avista, valor_total, n_parcelas, dono) values ($1,$2,$3,$4,$5) returning id`,
         [b.descricao, b.valorAvista, base.valorTotal, b.nParcelas, b.dono]);
       const planoId = r.rows[0]!.id;
-      for (const p of criarParcelas({ ...base, id: planoId }, b.primeiraCompetencia)) {
+      for (const p of criarParcelas({ ...base, id: planoId }, b.primeiraCompetencia, b.parcelaAtual)) {
         await t.query(`insert into installments (plan_id, numero, competencia, valor) values ($1,$2,$3,$4)`, [planoId, p.numero, p.competencia, p.valor]);
       }
       return planoId;

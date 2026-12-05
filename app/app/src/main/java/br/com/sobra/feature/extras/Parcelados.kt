@@ -120,11 +120,12 @@ fun NovoParceladoTela(c: AppContainer, aoVoltar: () -> Unit) {
     var n by remember { mutableStateOf("") }
     var parcela by remember { mutableStateOf("") }
     var primeira by remember { mutableStateOf(Competencia.atual()) }
+    var atual by remember { mutableStateOf("1") }
     var dono by remember { mutableStateOf("casa") }
     val va = Money.parse(avista)
     val vp = Money.parse(parcela)
     val nn = n.toIntOrNull()
-    val ok = descricao.isNotBlank() && va != null && va > 0 && vp != null && vp > 0 && nn != null && nn in 2..120 && Competencia.valida(primeira) && !exec.ocupado
+    val ok = descricao.isNotBlank() && va != null && va > 0 && vp != null && vp > 0 && nn != null && nn in 2..120 && Competencia.valida(primeira) && (atual.toIntOrNull() ?: 0) in 1..nn && !exec.ocupado
 
     Tela {
         Topo("Novo parcelado", aoVoltar)
@@ -132,7 +133,9 @@ fun NovoParceladoTela(c: AppContainer, aoVoltar: () -> Unit) {
         CampoDinheiro(avista, { avista = it }, "Valor à vista (preço da compra)")
         CampoTexto(n, { n = it.filter { ch -> ch.isDigit() } }, "Número de parcelas", numero = true)
         CampoDinheiro(parcela, { parcela = it }, "Valor de cada parcela")
-        CampoTexto(primeira, { primeira = it }, "Primeira parcela (AAAA-MM)")
+        CampoTexto(atual, { atual = it.filter { ch -> ch.isDigit() } }, "Parcela em que está agora (1 se começou agora)", numero = true)
+        CampoTexto(primeira, { primeira = it }, "Mês da parcela atual (AAAA-MM)")
+        Rotulo("Ex.: já está na 2 de 4 e vence neste mês: parcela atual 2 e o mês de agora. As anteriores não entram.")
         Segmentado(listOf("casa" to "Casa", "eu" to "Eu", "ela" to "Ela"), dono, { dono = it })
         if (va != null && vp != null && nn != null && nn >= 2) {
             val total = vp * nn
@@ -144,6 +147,6 @@ fun NovoParceladoTela(c: AppContainer, aoVoltar: () -> Unit) {
             }
         }
         exec.aviso?.let { Text(it, color = cores.alert) }
-        BotaoPrimario("Lançar parcelado", { exec.rodar(aoFim = { c.mudou(); aoVoltar() }) { c.api.criarParcelado(descricao.trim(), va!!, nn!!, vp!!, primeira, dono) } }, habilitado = ok)
+        BotaoPrimario("Lançar parcelado", { exec.rodar(aoFim = { c.mudou(); aoVoltar() }) { c.api.criarParcelado(descricao.trim(), va!!, nn!!, vp!!, primeira, dono, atual.toInt()) } }, habilitado = ok)
     }
 }
