@@ -11,6 +11,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -67,13 +70,21 @@ fun PoteVisual(rotuloTopo: String, valor: Long, linhaA: String, linhaB: String, 
             }
             drawCircle(liquido, radius = r - 1f, style = Stroke(width = 4f))
         }
-        Column(Modifier.fillMaxWidth().padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val corTopo = if (nivel > 0.62f) c.onPrimary else c.ink
-            Text(rotuloTopo, color = if (nivel > 0.62f) c.onPrimary else c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(Money.format(valor), color = corTopo, fontSize = if (Money.format(valor).length > 12) 28.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        // Texto sempre sobre uma "pílula" sólida do tom da tela: lê bem no claro e no escuro, com ou sem água por trás.
+        Column(
+            Modifier.align(Alignment.TopCenter).padding(top = 34.dp)
+                .clip(RoundedCornerShape(18.dp)).background(c.surface.copy(alpha = 0.92f)).padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(rotuloTopo, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(Money.format(valor), color = c.ink, fontSize = if (Money.format(valor).length > 12) 28.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
-        val textoBase = if (nivel > 0.36f) c.onPrimary else c.ink
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val textoBase = c.ink
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp)
+                .clip(RoundedCornerShape(14.dp)).background(c.surface.copy(alpha = 0.92f)).padding(horizontal = 12.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(linhaA, color = textoBase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(linhaB, color = textoBase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
