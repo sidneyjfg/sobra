@@ -52,7 +52,7 @@ import br.com.sobra.core.ui.cores
 import br.com.sobra.core.ui.rememberExecutor
 
 @Composable
-fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit) {
+fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit, aoMudarMes: (String) -> Unit = {}) {
     val pote = carregador(mes to recarga) { c.api.pote(mes) }
     val anterior = carregador(mes to recarga) { c.api.pote(br.com.sobra.core.Competencia.anterior(mes)) }
     val pessoas = carregador(recarga) { c.api.pessoas() }
@@ -72,12 +72,14 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Rotulo("O pote de vocês")
-                Row(
-                    Modifier.heightIn44().clickable { ir(Destino.Extrato) },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                Row(Modifier.heightIn44(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clickable { aoMudarMes(Competencia.anterior(mes)) }, contentAlignment = Alignment.Center) {
+                        Icon(Icones.Esquerda, contentDescription = "Mês anterior", tint = cores.muted, modifier = Modifier.size(20.dp))
+                    }
                     Text(Competencia.nomeDoMes(mes), color = cores.ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Icon(Icones.Baixo, contentDescription = null, tint = cores.ink, modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(36.dp).clickable { aoMudarMes(Competencia.proximo(mes)) }, contentAlignment = Alignment.Center) {
+                        Icon(Icones.Direita, contentDescription = "Próximo mês", tint = cores.muted, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
             Box(Modifier.size(44.dp).clickable { ir(Destino.Notificacoes) }, contentAlignment = Alignment.Center) {
@@ -185,7 +187,7 @@ private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "")
                 if (base > 0 && estimado != null) {
                     val est = estimado
                     val sobraEst = (base - p.contas).coerceAtLeast(1L)
-                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Pelo salário de $mesAnterior", "lance o salário do mês no botão +", (est.toFloat() / base.toFloat()).coerceIn(0f, 1f), est < 0)
+                    PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Estimado com base em $mesAnterior", "salário do mês ainda não lançado", (est.toFloat() / base.toFloat()).coerceIn(0f, 1f), est < 0)
                 } else PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
             }
             "no_vermelho" -> PoteVisual("Faltam", p.falta, "Gastos passaram da sobra", "de ${Money.formatInteiro(p.entradas)} de salários", 0.04f, true)
