@@ -97,3 +97,21 @@ describe('dívida que cai no mês', () => {
     expect(depois.saldosPessoais.ela).toBe(depois.saldos.ela);
   }, 60000);
 });
+
+describe('parcelado pessoal', () => {
+  it('PATCH /installments/:id muda o dono e tira do Livre da casa', async () => {
+    const { pedir, entrar } = await criarApp();
+    const { accessToken: t } = await entrar();
+    await pedir('POST', '/people', t, { nome: 'Sid', tipo: 'eu' });
+    await pedir('POST', '/people', t, { nome: 'Ana', tipo: 'ela' });
+    const c = await pedir('POST', '/installments', t, { descricao: 'Viagem', valorAvista: 100000, nParcelas: 2, valorParcela: 50000, primeiraCompetencia: '2026-12' });
+    expect(c.statusCode).toBe(201);
+    const id = c.json().id;
+    const antes = (await pedir('GET', '/months/2026-12/pote', t)).json().pote;
+    expect((await pedir('PATCH', `/installments/${id}`, t, { dono: 'eu' })).statusCode).toBe(200);
+    const depois = (await pedir('GET', '/months/2026-12/pote', t)).json().pote;
+    expect(antes.contas - depois.contas).toBe(50000);
+    expect(depois.contasPessoais.eu).toBe(50000);
+    expect((await pedir('GET', `/installments/${id}`, t)).json().dono).toBe('eu');
+  }, 60000);
+});

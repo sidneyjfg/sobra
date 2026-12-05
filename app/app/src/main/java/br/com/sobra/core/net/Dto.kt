@@ -69,6 +69,7 @@ import kotlinx.serialization.Serializable
     val id: String,
     val descricao: String,
     val nParcelas: Int,
+    val dono: String = "casa",
     val valorParcela: Long = 0,
     val avista: Long = 0,
     val totalPago: Long = 0,

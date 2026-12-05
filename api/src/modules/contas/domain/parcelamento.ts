@@ -1,6 +1,7 @@
 import { proximoMes } from '../../pote/domain/pote';
 
 export interface Plano {
+  dono?: 'casa' | 'eu' | 'ela';
   id: string;
   descricao: string;
   /** Total que será pago (soma das parcelas, com juros). Centavos. */

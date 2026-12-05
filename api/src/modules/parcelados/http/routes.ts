@@ -14,6 +14,7 @@ function resumo(plano: Plano, parcelas: Parcela[]) {
     id: plano.id,
     descricao: plano.descricao,
     nParcelas: plano.nParcelas,
+    dono: plano.dono ?? 'casa',
     valorParcela: minhas[0]?.valor ?? 0,
     ...jurosDoPlano(plano),
     pagas: minhas.length - abertas.length,
@@ -76,6 +77,15 @@ export const parceladosRoutes = (db: Db): FastifyPluginAsync => async (app) => {
       `update installments set status = $3 where plan_id = $1 and numero = $2 returning numero`, [id, numero, status]);
     if (!r.rows.length) throw naoEncontrado('Parcela');
     return { numero, status };
+  });
+
+  // Muda de quem é o parcelado (casa, eu ou ela): só a casa entra no Livre do casal.
+  app.patch('/installments/:id', async (req) => {
+    const { id } = idParams.parse(req.params);
+    const b = z.object({ dono }).parse(req.body);
+    const r = await db.query(`update installment_plans set dono = $2::text where id = $1 and deleted_at is null returning id`, [id, b.dono]);
+    if (!r.rows.length) throw naoEncontrado('Parcelado');
+    return { id, dono: b.dono };
   });
 
   app.delete('/installments/:id', async (req, rep) => {

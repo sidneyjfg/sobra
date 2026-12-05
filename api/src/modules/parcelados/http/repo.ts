@@ -4,9 +4,9 @@ import type { Parcela, Plano } from '../../contas/domain/parcelamento';
 /** Todos os planos (não apagados) e suas parcelas. Um app pessoal tem poucos, então vem tudo de uma vez. */
 export async function carregarParcelados(db: Db): Promise<{ planos: Plano[]; parcelas: Parcela[] }> {
   const pl = await db.query<any>(
-    `select id, descricao, valor_total, valor_avista, n_parcelas from installment_plans where deleted_at is null`);
+    `select id, descricao, valor_total, valor_avista, n_parcelas, dono from installment_plans where deleted_at is null`);
   const planos: Plano[] = pl.rows.map((p) => ({
-    id: p.id, descricao: p.descricao, valorTotal: n(p.valor_total), valorAvista: n(p.valor_avista), nParcelas: p.n_parcelas,
+    id: p.id, descricao: p.descricao, valorTotal: n(p.valor_total), valorAvista: n(p.valor_avista), nParcelas: p.n_parcelas, dono: p.dono,
   }));
   const pa = await db.query<any>(
     `select i.plan_id, i.numero, i.competencia, i.valor, i.status from installments i

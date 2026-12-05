@@ -125,6 +125,7 @@ class SobraApi(
     suspend fun marcarParcela(planoId: String, numero: Int, status: String) {
         enviar("PATCH", "/installments/$planoId/parcelas/$numero", objeto { put("status", status) })
     }
+    suspend fun donoParcelado(id: String, dono: String) { enviar("PATCH", "/installments/$id", objeto { put("dono", dono) }) }
     suspend fun apagarParcelado(id: String) { enviar("DELETE", "/installments/$id") }
 
     // ---------- lançamentos
