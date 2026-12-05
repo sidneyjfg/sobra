@@ -58,7 +58,8 @@ private fun iconeDe(nome: String, tipo: String): ImageVector {
 }
 
 @Composable
-fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recarga: Int) {
+fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recarga: Int, ir: (br.com.sobra.Destino) -> Unit = {}) {
+    var parcelaSel by remember { mutableStateOf<br.com.sobra.core.net.ParcelaDoMes?>(null) }
     val dados = carregador(mes to recarga) { c.api.contas(mes) }
     val exec = rememberExecutor()
     var filtro by remember { mutableStateOf("Todas") }
@@ -123,7 +124,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                         Linha(
                             titulo = p.descricao, subtitulo = "Parcelada · ${p.rotulo}", icone = Icones.Carrinho, dono = p.dono,
                             tag = if (p.status == "paga") "Pago" else null, valor = Money.format(p.valor),
-                            aoTocar = { exec.rodar(aoFim = { c.mudou() }) { c.api.marcarParcela(p.planoId, p.numero, if (p.status == "paga") "aberta" else "paga") } },
+                            aoTocar = { parcelaSel = p },
                         )
                     }
                 }
@@ -168,6 +169,19 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                 else TextButton(onClick = { pagandoDivida = null; exec.rodar(aoFim = { c.mudou() }) { c.api.reabrirDivida(d.id) } }) { Text("Reabrir") }
             },
             dismissButton = { TextButton(onClick = { pagandoDivida = null }) { Text("Cancelar") } },
+        )
+    }
+    parcelaSel?.let { p ->
+        AlertDialog(
+            onDismissRequest = { parcelaSel = null }, containerColor = cores.surface,
+            title = { Text(p.descricao, color = cores.ink) },
+            text = { Text("Parcela ${p.rotulo} · ${Money.format(p.valor)}. Para mudar o dono, ver o cronograma ou apagar o parcelado, abra \"Editar parcelado\".", color = cores.muted) },
+            confirmButton = {
+                TextButton(onClick = { parcelaSel = null; exec.rodar(aoFim = { c.mudou() }) { c.api.marcarParcela(p.planoId, p.numero, if (p.status == "paga") "aberta" else "paga") } }) {
+                    Text(if (p.status == "paga") "Reabrir" else "Marcar paga")
+                }
+            },
+            dismissButton = { TextButton(onClick = { parcelaSel = null; ir(br.com.sobra.Destino.ParceladoDetalhe(p.planoId)) }) { Text("Editar parcelado") } },
         )
     }
     editando?.let { ct ->
