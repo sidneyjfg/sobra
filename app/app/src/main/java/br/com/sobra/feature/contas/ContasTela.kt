@@ -68,6 +68,8 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
     var confirmarGerar by remember { mutableStateOf(false) }
     var resultado by remember { mutableStateOf<GerarResposta?>(null) }
     val proximo = Competencia.proximo(mes)
+    val gastos = carregador(mes to recarga) { c.api.transacoes(mes) }
+    var gastoSel by remember { mutableStateOf<br.com.sobra.core.net.Transacao?>(null) }
 
     Tela {
         Topo("Contas")
@@ -130,7 +132,30 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                 }
             }
         }
+        val gastosDoMes = gastos.dados.orEmpty()
+        if (filtro == "Todas" && gastosDoMes.isNotEmpty()) {
+            Rotulo("Gastos lançados neste mês")
+            Grupo {
+                gastosDoMes.forEach { g ->
+                    Linha(
+                        titulo = g.estabelecimento, subtitulo = g.data.takeLast(5).split("-").reversed().joinToString("/"),
+                        icone = Icones.Carrinho, dono = g.dono, tag = if (g.status != "confirmada") "A classificar" else null,
+                        valor = Money.format(g.valor), aoTocar = { gastoSel = g },
+                    )
+                }
+            }
+        }
         BotaoSecundario("Gerar ${Competencia.nomeDoMes(proximo).lowercase()}", { confirmarGerar = true })
+    }
+
+    gastoSel?.let { g ->
+        AlertDialog(
+            onDismissRequest = { gastoSel = null }, containerColor = cores.surface,
+            title = { Text(g.estabelecimento, color = cores.ink) },
+            text = { Text("${Money.format(g.valor)} · ${when (g.dono) { "eu" -> "meu"; "ela" -> "dela"; else -> "da casa" }}. Apagar este gasto? Não dá para desfazer pelo app.", color = cores.muted) },
+            confirmButton = { TextButton(onClick = { gastoSel = null; exec.rodar(aoFim = { c.mudou() }) { c.api.apagarCompra(g.id) } }) { Text("Apagar", color = cores.alert) } },
+            dismissButton = { TextButton(onClick = { gastoSel = null }) { Text("Cancelar") } },
+        )
     }
 
     if (confirmarGerar) {
