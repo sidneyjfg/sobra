@@ -130,11 +130,13 @@ fun Linha(
             }
             Column(Modifier.weight(1f)) {
                 Text(titulo, color = cores.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                if (!subtitulo.isNullOrBlank()) Text(subtitulo, color = cores.muted, fontSize = 13.sp)
+                if (!subtitulo.isNullOrBlank() || dono != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (dono != null) EtiquetaDono(dono)
+                    if (!subtitulo.isNullOrBlank()) Text(subtitulo, color = cores.muted, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
             if (tag != null) Etiqueta(tag, tagAlerta)
-            if (dono != null) EtiquetaDono(dono)
-            if (valor != null) Text(valor, color = if (valorCor == Color.Unspecified) cores.ink else valorCor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (valor != null) Text(valor, color = if (valorCor == Color.Unspecified) cores.ink else valorCor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(cores.line))
     }
