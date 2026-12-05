@@ -148,7 +148,7 @@ private fun Principal(c: AppContainer) {
         Box(Modifier.weight(1f)) {
             when (topo) {
                 null -> when (aba) {
-                    Aba.Inicio -> InicioTela(c, mes, recarga, ::ir)
+                    Aba.Inicio -> InicioTela(c, mes, recarga, ::ir, mudarMes)
                     Aba.Contas -> ContasTela(c, mes, mudarMes, recarga)
                     Aba.Dividas -> DividasTela(c, recarga, ::ir)
                     Aba.Perfil -> PerfilTela(c, recarga, ::ir)
