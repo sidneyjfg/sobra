@@ -40,6 +40,7 @@ class SobraApi(
     private class Resp(val codigo: Int, val corpo: String)
 
     private fun executar(metodo: String, caminho: String, corpo: String?, token: String?): Resp {
+        if (token == DemoServidor.TOKEN) { val d = DemoServidor.atender(metodo, caminho, corpo); return Resp(d.codigo, d.corpo) }
         val b = Request.Builder().url(baseUrl.trimEnd('/') + caminho)
         token?.let { b.header("Authorization", "Bearer $it") }
         val body = when {
