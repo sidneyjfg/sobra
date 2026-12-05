@@ -115,3 +115,18 @@ describe('parcelado pessoal', () => {
     expect((await pedir('GET', `/installments/${id}`, t)).json().dono).toBe('eu');
   }, 60000);
 });
+
+describe('parcelado já em andamento', () => {
+  it('começa na 2 de 4 e o próximo mês traz a 3 de 4', async () => {
+    const { pedir, entrar } = await criarApp();
+    const { accessToken: t } = await entrar();
+    await pedir('POST', '/people', t, { nome: 'Sid', tipo: 'eu' });
+    await pedir('POST', '/people', t, { nome: 'Ana', tipo: 'ela' });
+    const c = await pedir('POST', '/installments', t, { descricao: 'Sofá', valorAvista: 40000, nParcelas: 4, valorParcela: 10000, primeiraCompetencia: '2026-12', parcelaAtual: 2 });
+    expect(c.statusCode).toBe(201);
+    const crono = c.json().cronograma;
+    expect(crono.map((x: any) => x.rotulo)).toEqual(['2/4', '3/4', '4/4']);
+    expect(crono[0].competencia).toBe('2026-12');
+    expect((await pedir('POST', '/installments', t, { descricao: 'X', valorAvista: 100, nParcelas: 2, valorParcela: 50, primeiraCompetencia: '2026-12', parcelaAtual: 3 })).statusCode).toBe(400);
+  }, 60000);
+});

@@ -62,16 +62,20 @@ export function somarMeses(competencia: string, n: number): string {
  * Cria todas as parcelas de um plano. Os centavos que sobram da divisão vão
  * para as primeiras parcelas, então a soma sempre fecha com o valor total.
  */
-export function criarParcelas(plano: Plano, primeiraCompetencia: string): Parcela[] {
+export function criarParcelas(plano: Plano, primeiraCompetencia: string, desde = 1): Parcela[] {
   const base = Math.floor(plano.valorTotal / plano.nParcelas);
   const resto = plano.valorTotal - base * plano.nParcelas;
-  return Array.from({ length: plano.nParcelas }, (_, k) => ({
-    planoId: plano.id,
-    numero: k + 1,
-    competencia: somarMeses(primeiraCompetencia, k),
-    valor: base + (k < resto ? 1 : 0),
-    status: 'aberta' as const,
-  }));
+  // desde > 1: a compra já andou; só cria da parcela atual em diante (primeiraCompetencia é o mês dela).
+  return Array.from({ length: plano.nParcelas - desde + 1 }, (_, i) => {
+    const k = desde - 1 + i;
+    return {
+      planoId: plano.id,
+      numero: k + 1,
+      competencia: somarMeses(primeiraCompetencia, i),
+      valor: base + (k < resto ? 1 : 0),
+      status: 'aberta' as const,
+    };
+  });
 }
 
 export interface ResumoParcela {

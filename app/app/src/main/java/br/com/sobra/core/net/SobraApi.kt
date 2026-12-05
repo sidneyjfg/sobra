@@ -117,10 +117,10 @@ class SobraApi(
     // ---------- parcelados
     suspend fun parcelados(): ParceladosResposta = get("/installments", ParceladosResposta.serializer())
     suspend fun parcelado(id: String): Parcelado = get("/installments/$id", Parcelado.serializer())
-    suspend fun criarParcelado(descricao: String, avista: Long, nParcelas: Int, valorParcela: Long, primeira: String, dono: String): Parcelado =
+    suspend fun criarParcelado(descricao: String, avista: Long, nParcelas: Int, valorParcela: Long, primeira: String, dono: String, parcelaAtual: Int = 1): Parcelado =
         post("/installments", objeto {
             put("descricao", descricao); put("valorAvista", avista); put("nParcelas", nParcelas)
-            put("valorParcela", valorParcela); put("primeiraCompetencia", primeira); put("dono", dono)
+            put("valorParcela", valorParcela); put("primeiraCompetencia", primeira); put("dono", dono); put("parcelaAtual", parcelaAtual)
         }, Parcelado.serializer())
     suspend fun marcarParcela(planoId: String, numero: Int, status: String) {
         enviar("PATCH", "/installments/$planoId/parcelas/$numero", objeto { put("status", status) })
