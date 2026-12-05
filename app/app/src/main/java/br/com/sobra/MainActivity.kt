@@ -150,7 +150,7 @@ private fun Principal(c: AppContainer) {
                 null -> when (aba) {
                     Aba.Inicio -> InicioTela(c, mes, recarga, ::ir, mudarMes)
                     Aba.Contas -> ContasTela(c, mes, mudarMes, recarga)
-                    Aba.Dividas -> DividasTela(c, recarga, ::ir)
+                    Aba.Dividas -> DividasTela(c, mes, mudarMes, recarga, ::ir)
                     Aba.Perfil -> PerfilTela(c, recarga, ::ir)
                 }
                 is Destino.Lancar -> LancarTela(c, topo.aba, mes, ::voltar)

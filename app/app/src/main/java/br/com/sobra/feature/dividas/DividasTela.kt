@@ -48,7 +48,8 @@ import br.com.sobra.core.ui.rememberExecutor
 import java.util.UUID
 
 @Composable
-fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
+fun DividasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recarga: Int, ir: (Destino) -> Unit) {
+    var verTodas by remember { mutableStateOf(false) }
     var editandoDivida by remember { mutableStateOf<br.com.sobra.core.net.Divida?>(null) }
     val dados = carregador(recarga) { c.api.dividas() }
     val exec = rememberExecutor()
@@ -60,12 +61,16 @@ fun DividasTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
                 Icon(Icones.Mais, contentDescription = "Nova dívida", tint = cores.primary)
             }
         }
+        if (!verTodas) SeletorMes(mes, aoMudarMes)
+        Segmentado(listOf("mes" to "Do mês", "todas" to "Todas"), if (verTodas) "todas" else "mes", { verTodas = it == "todas" })
         exec.aviso?.let { Text(it, color = cores.alert) }
-        CargaView(dados.carga, aoTentarDeNovo = dados.recarregar) { lista ->
+        CargaView(dados.carga, aoTentarDeNovo = dados.recarregar) { todas ->
+            // "Do mês": dívidas que caem neste mês (ou, sem mês de queda, as do mês de origem).
+            val lista = if (verTodas) todas else todas.filter { (it.vence ?: it.origem) == mes }
             val abertas = lista.filter { it.saldo > 0 }
             val pagas = lista.filter { it.saldo == 0L }
             if (lista.isEmpty()) {
-                Vazio("Sem dívidas", "Quando você dever alguém (pai, mãe...), cadastre aqui com o botão +.")
+                Vazio(if (verTodas) "Sem dívidas" else "Nada neste mês", if (verTodas) "Quando você dever alguém (pai, mãe...), cadastre aqui com o botão +." else "Nenhuma dívida cai neste mês. Toque em \"Todas\" para ver todas.")
             } else {
                 Cartao {
                     Rotulo("Você deve")
