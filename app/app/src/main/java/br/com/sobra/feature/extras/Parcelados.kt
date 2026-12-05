@@ -87,6 +87,9 @@ fun ParceladoDetalheTela(c: AppContainer, id: String, recarga: Int, aoVoltar: ()
                     Text("+${Money.percentual(p.percentual)} sobre o valor à vista", color = cores.alert, fontSize = 13.sp)
                 } else Rotulo("Sem juros")
             }
+            Text("De quem é este parcelado", color = cores.ink, fontWeight = FontWeight.SemiBold)
+            Segmentado(listOf("casa" to "Casa", "eu" to "Meu", "ela" to "Dela"), p.dono, { novo -> exec.rodar(aoFim = { dados.recarregar(); c.mudou() }) { c.api.donoParcelado(id, novo) } })
+            Rotulo(if (p.dono == "casa") "Sai do Livre do casal." else "Sai só do saldo de quem é, não do Livre do casal.")
             Text("Cronograma", color = cores.ink, fontWeight = FontWeight.SemiBold)
             Grupo {
                 p.cronograma.forEach { it2 ->

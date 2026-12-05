@@ -14,7 +14,7 @@ export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
       `select bi.valor, bi.estimada, b.dono from bill_instances bi join bills b on b.id = bi.bill_id
          where bi.competencia = $1 and b.deleted_at is null
        union all
-       select i.valor, false, 'casa' from installments i join installment_plans p on p.id = i.plan_id
+       select i.valor, false, p.dono from installments i join installment_plans p on p.id = i.plan_id
          where i.competencia = $1 and p.deleted_at is null`, [mes]),
     db.query<any>(
       `select valor, dono, status, to_char(data,'YYYY-MM-DD') as data, competencia from transactions
