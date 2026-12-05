@@ -50,6 +50,7 @@ import kotlinx.serialization.Serializable
     val rotulo: String,
     val valor: Long,
     val status: String = "aberta",
+    val dono: String = "casa",
 )
 @Serializable data class ContasResposta(val competencia: String, val contas: List<ContaMes> = emptyList(), val parcelas: List<ParcelaDoMes> = emptyList(), val dividas: List<DividaDoMes> = emptyList())
 

@@ -120,7 +120,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                     }
                     parcelas.forEach { p ->
                         Linha(
-                            titulo = p.descricao, subtitulo = "Parcelada · ${p.rotulo}", icone = Icones.Carrinho,
+                            titulo = p.descricao, subtitulo = "Parcelada · ${p.rotulo}", icone = Icones.Carrinho, dono = p.dono,
                             tag = if (p.status == "paga") "Pago" else null, valor = Money.format(p.valor),
                             aoTocar = { exec.rodar(aoFim = { c.mudou() }) { c.api.marcarParcela(p.planoId, p.numero, if (p.status == "paga") "aberta" else "paga") } },
                         )
