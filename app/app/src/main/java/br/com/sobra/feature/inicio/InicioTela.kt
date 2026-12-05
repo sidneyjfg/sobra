@@ -37,6 +37,7 @@ import br.com.sobra.AppContainer
 import br.com.sobra.Destino
 import br.com.sobra.core.Competencia
 import br.com.sobra.core.Money
+import br.com.sobra.core.net.Dupla
 import br.com.sobra.core.net.Pote
 import br.com.sobra.core.ui.BotaoPrimario
 import br.com.sobra.core.ui.CampoTexto
@@ -105,10 +106,20 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
                 ) { Text("i", color = cores.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
             }
             PoteBloco(r.pote, anterior.dados?.pote, br.com.sobra.core.Competencia.nomeDoMes(br.com.sobra.core.Competencia.anterior(mes)))
+            // Mês sem salário: divide o Livre estimado ao meio e desconta o que é pessoal de cada um.
+            val estimado = livreEstimado(r.pote, anterior.dados?.pote)
+            val pExib = if (estimado != null) {
+                val ela = Math.floorDiv(estimado, 2L)
+                val eu = estimado - ela
+                r.pote.copy(
+                    livreReal = estimado, saldos = Dupla(eu, ela),
+                    saldosPessoais = Dupla(eu - r.pote.contasPessoais.eu - r.pote.dividasDoMes.eu, ela - r.pote.contasPessoais.ela - r.pote.dividasDoMes.ela),
+                )
+            } else r.pote
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Saldo("Seu saldo", r.pote.saldosPessoais.eu, Modifier.weight(1f), c, mes, r.pote, "eu")
+                Saldo("Seu saldo", pExib.saldosPessoais.eu, Modifier.weight(1f), c, mes, pExib, "eu")
                 Box(Modifier.width(18.dp).height(2.dp).background(cores.primary))
-                Saldo("Saldo dela", r.pote.saldosPessoais.ela, Modifier.weight(1f), c, mes, r.pote, "ela")
+                Saldo("Saldo dela", pExib.saldosPessoais.ela, Modifier.weight(1f), c, mes, pExib, "ela")
             }
             if (pendentes.isNotEmpty()) {
                 val soma = pendentes.sumOf { it.valor }
@@ -170,8 +181,9 @@ private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "")
         when (p.estado) {
             "vazio" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val base = anterior?.entradas ?: 0L
-                if (base > 0) {
-                    val est = base - p.contas - p.comprometido.total - (anterior?.gastosCasa ?: 0L)
+                val estimado = livreEstimado(p, anterior)
+                if (base > 0 && estimado != null) {
+                    val est = estimado
                     val sobraEst = (base - p.contas).coerceAtLeast(1L)
                     PoteVisual(if (est >= 0) "Livre estimado" else "Faltariam", kotlin.math.abs(est), "Pelo salário de $mesAnterior", "lance o salário do mês no botão +", (est.toFloat() / base.toFloat()).coerceIn(0f, 1f), est < 0)
                 } else PoteVisual("Livre", 0L, "Mês novo", "lance o salário no botão +", 0.12f, false)
@@ -183,6 +195,13 @@ private fun PoteBloco(p: Pote, anterior: Pote? = null, mesAnterior: String = "")
             }
         }
     }
+}
+
+/** Livre estimado de um mês sem salário: salários do mês anterior − contas da casa − comprometido. */
+private fun livreEstimado(p: Pote, anterior: Pote?): Long? {
+    val base = anterior?.entradas ?: 0L
+    if (p.estado != "vazio" || base <= 0) return null
+    return base - p.contas - p.comprometido.total - anterior!!.gastosCasa
 }
 
 @Composable
