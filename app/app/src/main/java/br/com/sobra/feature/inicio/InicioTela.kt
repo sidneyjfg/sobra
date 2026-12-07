@@ -115,7 +115,8 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
                 val eu = estimado - ela
                 r.pote.copy(
                     livreReal = estimado, saldos = Dupla(eu, ela),
-                    saldosPessoais = Dupla(eu - r.pote.contasPessoais.eu - r.pote.dividasDoMes.eu, ela - r.pote.contasPessoais.ela - r.pote.dividasDoMes.ela),
+                    // Sem salário o saldo real é 0: o que ele guarda já é só o que sai (contas, dívidas, metas e gastos pessoais).
+                    saldosPessoais = Dupla(eu + r.pote.saldosPessoais.eu, ela + r.pote.saldosPessoais.ela),
                 )
             } else r.pote
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -228,7 +229,7 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContain
         val dividasL = contas.dados?.dividas.orEmpty().filter { it.dono == quem }
         val contasL = contas.dados?.contas.orEmpty().filter { it.dono == quem }
         val parcelasL = contas.dados?.parcelas.orEmpty().filter { it.dono == quem }
-        val gastosL = compras.dados.orEmpty().filter { it.dono == quem && it.status == "confirmada" && it.competencia == mes && it.data.take(7) == mes }
+        val gastosL = compras.dados.orEmpty().filter { it.dono == quem && it.status == "confirmada" && it.competencia == mes }
         val listado = dividasL.sumOf { it.total } + contasL.sumOf { it.valor } + parcelasL.sumOf { it.valor } + gastosL.sumOf { it.valor }
         val outros = parte - valor - listado
         AlertDialog(
