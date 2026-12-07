@@ -41,7 +41,7 @@ jobs:
           cp app/app/build/outputs/apk/release/app-release.apk Sobra.apk
           sha256sum Sobra.apk | cut -d' ' -f1 > Sobra.apk.sha256
           rm -f "$RUNNER_TEMP/sobra.jks"
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: v0.1.${{ env.BUILD }}
           name: Sobra 0.1.${{ env.BUILD }}
