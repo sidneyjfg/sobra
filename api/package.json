@@ -1,0 +1,34 @@
+{
+  "name": "sobra-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/main.ts",
+    "start": "node --max-old-space-size=200 --import tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.1.0",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/jwt": "^10.2.9",
+    "@fastify/rate-limit": "^10.3.0",
+    "exceljs": "^4.4.0",
+    "fastify": "^5.12.8",
+    "google-auth-library": "^10.9.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

@@ -1,0 +1,50 @@
+# A cada push na main que mexe em api/: testa e envia a API para a ShardCloud (redeploy no mesmo app).
+# Precisa: secret SHARD_CLOUD_API_KEY e variável SHARD_CLOUD_APP_ID.
+name: Deploy API
+on:
+  push:
+    branches: [main]
+    paths: ['api/**', '.github/workflows/deploy-api.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: api/package-lock.json }
+      - name: Testar antes de publicar
+        working-directory: api
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+      - name: Gravar a versão (0.1.<build>)
+        working-directory: api
+        run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version
+      - name: Montar o zip (sem node_modules nem segredos)
+        working-directory: api
+        run: zip -qr "$RUNNER_TEMP/api.zip" . -x 'node_modules/*' '.env' '.env.*' '!.env.example'
+      - name: Enviar para a ShardCloud
+        env:
+          SHARD_TOKEN: ${{ secrets.SHARD_CLOUD_API_KEY }}
+          APP_ID: ${{ vars.SHARD_CLOUD_APP_ID }}
+        run: |
+          test -n "$SHARD_TOKEN" && test -n "$APP_ID" || { echo "Faltam SHARD_CLOUD_API_KEY / SHARD_CLOUD_APP_ID"; exit 1; }
+          code=$(curl -sS -o resp.json -w '%{http_code}' -X PUT "https://shardcloud.app/api/apps/$APP_ID/file" \
+            -H "Authorization: Bearer $SHARD_TOKEN" -F "project=@$RUNNER_TEMP/api.zip")
+          echo "HTTP $code"; cat resp.json; echo
+          [ "$code" = "200" ]
+      - name: Reiniciar o app (garante que a versão nova está no ar)
+        env:
+          SHARD_TOKEN: ${{ secrets.SHARD_CLOUD_API_KEY }}
+          APP_ID: ${{ vars.SHARD_CLOUD_APP_ID }}
+        run: |
+          curl -sS -X POST "https://shardcloud.app/api/apps/$APP_ID/status" \
+            -H "Authorization: Bearer $SHARD_TOKEN" -H "Content-Type: application/json" \
+            -d '{"status":"restart"}' -w '\nHTTP %{http_code}\n' || true

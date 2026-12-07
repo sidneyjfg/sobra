@@ -1,0 +1,16 @@
+name: API CI
+on:
+  push: { paths: ['api/**'] }
+  pull_request: { paths: ['api/**'] }
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: api/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
