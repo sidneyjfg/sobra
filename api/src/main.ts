@@ -17,7 +17,7 @@ const db = pgDb(cfg.databaseUrl, cfg.databaseSsl);
 const estado = await iniciarBanco(db);
 const app = await buildApp({
   db, jwtSecret: cfg.jwtSecret, verificarGoogle: verificadorGoogle(cfg.googleClientId),
-  emailsPermitidos: cfg.allowedEmails, cofre: criarCofre(cfg.encryptionKey), trustProxy: cfg.trustProxy, logger: true,
+  emailsPermitidos: cfg.allowedEmails, cofre: criarCofre(cfg.encryptionKey), trustProxy: cfg.trustProxy, mcpToken: cfg.mcpToken, logger: true,
 });
 app.log.info(`banco: ${estado}`);
 const push = process.env.FCM_SERVICE_ACCOUNT_PATH ? pushFcm(process.env.FCM_SERVICE_ACCOUNT_PATH) : pushNenhum;

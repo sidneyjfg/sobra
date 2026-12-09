@@ -11,6 +11,8 @@ const env = z.object({
   ENCRYPTION_KEY: z.string().min(40),
   /** Atrás do proxy da hospedagem, para o IP real aparecer no limite de requisições. */
   TRUST_PROXY: z.enum(['true', 'false']).default('true'),
+  /** Segredo do conector MCP (opcional). openssl rand -base64 32 | tr '+/' '-_' | tr -d '='. */
+  MCP_TOKEN: z.string().min(32).regex(/^[A-Za-z0-9_-]+$/, 'só letras, números, - e _').optional(),
   NODE_ENV: z.string().default('production'),
   PORT: z.coerce.number().default(3000),
 });
@@ -27,6 +29,7 @@ export function lerConfig(e: NodeJS.ProcessEnv = process.env) {
     allowedEmails: c.ALLOWED_EMAILS.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
     encryptionKey: c.ENCRYPTION_KEY,
     trustProxy: c.TRUST_PROXY === 'true',
+    mcpToken: c.MCP_TOKEN,
     port: c.PORT,
   };
 }

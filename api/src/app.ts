@@ -25,6 +25,7 @@ import { notificacoesRoutes } from './modules/notificacoes/http/routes';
 import type { Cofre } from './shared/cripto';
 import { importacaoRoutes } from './modules/importacao/http/routes';
 import { fechamentoRoutes } from './modules/fechamento/http/routes';
+import { mcpRoutes } from './modules/mcp/http/routes';
 
 export interface Deps {
   db: Db;
@@ -34,11 +35,17 @@ export interface Deps {
   logger?: boolean;
   trustProxy?: boolean;
   cofre: Cofre;
+  /** Segredo do conector MCP (32+ caracteres). Sem ele, a rota /mcp não existe. */
+  mcpToken?: string;
 }
 
 export async function buildApp(d: Deps) {
   const app = Fastify({
-    logger: d.logger ? { redact: ['req.headers.authorization', 'req.body.idToken', 'req.body.refreshToken'] } : false,
+    logger: d.logger ? {
+      redact: ['req.headers.authorization', 'req.body.idToken', 'req.body.refreshToken'],
+      // o segredo do conector MCP vai no endereço: nunca aparece no log
+      serializers: { req: (r: any) => ({ method: r.method, url: String(r.url).replace(/^\/mcp\/[^/?]+/, '/mcp/***'), hostname: r.hostname, remoteAddress: r.ip }) },
+    } : false,
     bodyLimit: 1_048_576, // 1 MB; a importação da planilha tem limite próprio
     trustProxy: d.trustProxy ?? false,
     disableRequestLogging: false,
@@ -62,6 +69,8 @@ export async function buildApp(d: Deps) {
 
   app.get('/health', async () => ({ ok: true, versao: VERSAO_API }));
   await app.register(authRoutes(d.db, d.verificarGoogle, d.emailsPermitidos));
+
+  if (d.mcpToken) await app.register(mcpRoutes(d.db, d.mcpToken));
 
   // tudo daqui para baixo exige login
   await app.register(async (priv) => {
