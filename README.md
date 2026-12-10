@@ -9,9 +9,12 @@
 ![app](https://img.shields.io/badge/app-Kotlin%20%2B%20Compose-0E7490)
 ![testes](https://img.shields.io/badge/testes-13%20passando-brightgreen)
 
-<img src="docs/telas/inicio.png" width="240" alt="Tela inicial com o Pote">
-<img src="docs/telas/no-vermelho.png" width="240" alt="Pote no vermelho">
-<img src="docs/telas/revisar-compras.png" width="240" alt="Revisar compras">
+<img src="docs/telas/inicio.png" width="200" alt="Tela inicial com o Pote">
+<img src="docs/telas/saldo.png" width="200" alt="Como o saldo de cada um é calculado">
+<img src="docs/telas/contas.png" width="200" alt="Contas do mês, com o dono de cada uma">
+<img src="docs/telas/dividas.png" width="200" alt="Dívidas do mês">
+
+<sub>Telas do modo demonstração (valores fictícios).</sub>
 
 </div>
 
@@ -54,14 +57,6 @@ Exemplo real dos testes: entradas R$ 14.800, contas R$ 6.200, comprometido R$ 64
 - Mostra a versão instalada e **atualiza sozinho** pelas releases do GitHub (veja [`docs/atualizacao-do-app.md`](docs/atualizacao-do-app.md))
 
 **Baixar o APK:** [Sobra.apk (última versão)](https://github.com/sidneyjfg/sobra/releases/latest/download/Sobra.apk)
-
-<div align="center">
-<img src="docs/telas/contas.png" width="200" alt="Contas">
-<img src="docs/telas/vales.png" width="200" alt="Vales">
-<img src="docs/telas/recebimentos.png" width="200" alt="Recebimentos">
-<img src="docs/telas/lancar.png" width="200" alt="Lançar">
-<img src="docs/telas/metas.png" width="200" alt="Metas">
-</div>
 
 ## Como funciona
 
