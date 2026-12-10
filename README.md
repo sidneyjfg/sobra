@@ -8,7 +8,6 @@
 ![api](https://img.shields.io/badge/API-TypeScript%20%2B%20Fastify-0F766E)
 ![app](https://img.shields.io/badge/app-Kotlin%20%2B%20Compose-0E7490)
 ![testes](https://img.shields.io/badge/testes-13%20passando-brightgreen)
-![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)
 
 <img src="docs/telas/inicio.png" width="240" alt="Tela inicial com o Pote">
 <img src="docs/telas/no-vermelho.png" width="240" alt="Pote no vermelho">
@@ -152,6 +151,6 @@ Na primeira subida a API cria as tabelas sozinha. O contrato das rotas está em 
 
 Todos os diagramas (arquitetura, cálculo, compra automática, modelo de dados, endpoints, stack, sequência) estão em [`docs/Sobra-fluxo-do-backend.pdf`](docs/Sobra-fluxo-do-backend.pdf).
 
-## Licença
+## Uso
 
-[MIT](LICENSE)
+Projeto pessoal de Sidney Junio, publicado para consulta e portfólio. Todos os direitos reservados: não há licença para uso comercial nem redistribuição.
