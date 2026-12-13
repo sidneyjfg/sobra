@@ -24,6 +24,7 @@ const item = z.object({
   dono: donoSchema.default('casa'),
   data: dataSchema.optional(),
   vencimento: dataSchema.optional(),
+  categoria: z.string().min(1).max(40).optional(),
 });
 const lancarArgs = z.object({ itens: z.array(item).min(1).max(100), confirmar: z.boolean().default(false) });
 
@@ -104,8 +105,27 @@ const FERRAMENTAS = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: 'sobra_categorias',
+    description: 'Lista as categorias de gasto (Mercado, Transporte...) com o limite mensal e quanto já foi gasto em cada uma no mês.',
+    inputSchema: { type: 'object', properties: { mes: { type: 'string', description: 'AAAA-MM. Padrão: mês atual.' } } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sobra_criar_categoria',
+    description: 'Cria uma categoria de gasto, com limite mensal opcional. Se já existir uma com o mesmo nome (sem diferenciar maiúsculas), não duplica: só atualiza o limite quando ele for informado.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nome: { type: 'string', description: 'Nome da categoria, ex.: Mercado.' },
+        limite_reais: { type: 'number', description: 'Limite mensal em reais (opcional).' },
+      },
+      required: ['nome'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
+  {
     name: 'sobra_lancar_gastos',
-    description: 'Lança vários gastos de uma vez. Sempre chame primeiro com confirmar=false para mostrar a prévia ao usuário; só chame de novo com confirmar=true depois que ele aprovar a lista. Cada item: valor_reais, descricao, dono (casa/eu/ela), data (AAAA-MM-DD, padrão hoje) e vencimento (só cartão que cai em outro mês).',
+    description: 'Lança vários gastos de uma vez. Sempre chame primeiro com confirmar=false para mostrar a prévia ao usuário; só chame de novo com confirmar=true depois que ele aprovar a lista. Cada item: valor_reais, descricao, dono (casa/eu/ela), data (AAAA-MM-DD, padrão hoje) e vencimento (só cartão que cai em outro mês) e categoria (nome de uma categoria que já existe; crie antes com sobra_criar_categoria).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -116,7 +136,7 @@ const FERRAMENTAS = [
             properties: {
               valor_reais: { type: 'number' }, descricao: { type: 'string' },
               dono: { type: 'string', enum: ['casa', 'eu', 'ela'] },
-              data: { type: 'string' }, vencimento: { type: 'string' },
+              data: { type: 'string' }, vencimento: { type: 'string' }, categoria: { type: 'string' },
             },
             required: ['valor_reais', 'descricao'],
           },
@@ -356,15 +376,38 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
     }
     return JSON.stringify(resp);
   }
+  if (nome === 'sobra_categorias') {
+    const { mes = hoje().slice(0, 7) } = mesOpc.parse(args ?? {});
+    const atual = await categoriasDoMes(db, mes);
+    const todas = await db.query<any>(`select nome, limite_mensal from categories where deleted_at is null order by nome`);
+    return JSON.stringify({ mes, categorias: todas.rows.map((c) => ({
+      nome: c.nome, limite_mensal: c.limite_mensal === null ? 'sem limite' : reais(Number(c.limite_mensal)), gasto_no_mes: reais(atual.get(c.nome)?.v ?? 0),
+    })) });
+  }
+  if (nome === 'sobra_criar_categoria') {
+    const a = z.object({ nome: z.string().trim().min(1).max(40), limite_reais: z.number().positive().max(10_000_000).optional() }).parse(args ?? {});
+    const limite = a.limite_reais === undefined ? null : paraCentavos(a.limite_reais);
+    const ja = await db.query<any>(`select id, nome from categories where lower(nome) = lower($1) and deleted_at is null`, [a.nome]);
+    if (ja.rows.length) {
+      if (limite !== null) await db.query(`update categories set limite_mensal = $2 where id = $1`, [ja.rows[0].id, limite]);
+      return JSON.stringify({ criada: false, nome: ja.rows[0].nome, mensagem: limite !== null ? 'Já existia; limite atualizado.' : 'Já existia; nada mudou.' });
+    }
+    await db.query(`insert into categories (nome, limite_mensal) values ($1,$2)`, [a.nome, limite]);
+    await auditar(db, 'mcp_criou_categoria', { detalhe: { nome: a.nome } });
+    return JSON.stringify({ criada: true, nome: a.nome, limite_mensal: limite === null ? 'sem limite' : reais(limite) });
+  }
   if (nome === 'sobra_lancar_gastos') {
     const a = lancarArgs.parse(args);
+    const cats = new Map((await db.query<any>(`select id, nome from categories where deleted_at is null`)).rows.map((c) => [String(c.nome).toLowerCase(), c.id as string]));
+    const semCategoria = [...new Set(a.itens.map((i) => i.categoria).filter((c): c is string => !!c && !cats.has(c.toLowerCase())))];
+    if (a.confirmar && semCategoria.length) throw Object.assign(new Error(`Categoria inexistente: ${semCategoria.join(', ')}. Crie antes com sobra_criar_categoria e nada foi lançado.`), { issues: [{ path: ['categoria'], message: `não existe: ${semCategoria.join(', ')}` }] });
     const linhas = a.itens.map((i) => {
       const valor = paraCentavos(i.valor_reais);
       centavosSchema.parse(valor);
       const dia = i.data ?? hoje();
       const comp = (i.vencimento ?? dia).slice(0, 7);
       const hash = createHash('sha1').update(`${valor}|${i.descricao.trim().toLowerCase()}|${dia}`).digest('hex');
-      return { valor, descricao: i.descricao.trim(), dono: i.dono, data: dia, vencimento: i.vencimento ?? null, competencia: comp, hash };
+      return { valor, descricao: i.descricao.trim(), dono: i.dono, data: dia, vencimento: i.vencimento ?? null, competencia: comp, hash, categoria: i.categoria ?? null, categoriaId: i.categoria ? cats.get(i.categoria.toLowerCase()) ?? null : null };
     });
     const duplicadas = new Set<string>();
     for (const l of linhas) {
@@ -373,15 +416,17 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
     }
     const resumo = linhas.map((l) => ({
       descricao: l.descricao, valor: reais(l.valor), dono: l.dono, data: l.data, pesa_no_mes: l.competencia,
+      ...(l.categoria ? { categoria: l.categoria } : {}),
       ...(duplicadas.has(l.hash) ? { atencao: 'parece já lançado (mesmo valor, nome e dia)' } : {}),
+      ...(l.categoria && !l.categoriaId ? { categoria_inexistente: 'crie antes com sobra_criar_categoria' } : {}),
     }));
     if (!a.confirmar) return JSON.stringify({ gravado: false, mensagem: 'Prévia. Mostre ao usuário e chame de novo com confirmar=true se ele aprovar.', total: reais(linhas.reduce((s, l) => s + l.valor, 0)), itens: resumo });
     await db.tx(async (t) => {
       for (const l of linhas) {
         await t.query(
-          `insert into transactions (valor, estabelecimento, dono, data, vencimento, competencia, origem, status, dedup_hash)
-           values ($1,$2,$3,$4,$5,$6,'manual','confirmada',$7)`,
-          [l.valor, l.descricao, l.dono, l.data, l.vencimento, l.competencia, l.hash]);
+          `insert into transactions (valor, estabelecimento, dono, data, vencimento, competencia, origem, status, dedup_hash, category_id)
+           values ($1,$2,$3,$4,$5,$6,'manual','confirmada',$7,$8)`,
+          [l.valor, l.descricao, l.dono, l.data, l.vencimento, l.competencia, l.hash, l.categoriaId]);
       }
     });
     await auditar(db, 'mcp_lancou_gastos', { detalhe: { quantidade: linhas.length } });

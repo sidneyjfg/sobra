@@ -36,7 +36,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -110,6 +110,28 @@ describe('relatórios do MCP', () => {
     const g = await chamar('sobra_cofrinhos');
     expect(g.cofrinhos[0]).toMatchObject({ nome: 'Viagem', prazo: '2099-12' });
     expect(g.cofrinhos[0].guardar_por_mes).toMatch(/R\$/);
+  });
+});
+
+describe('categorias pelo MCP', () => {
+  it('cria sem duplicar, atualiza o limite, lista e usa ao lançar', async () => {
+    const { rpc, db } = await montar(TOKEN);
+    const chamar = async (name: string, args: unknown = {}) => (await rpc('tools/call', { name, arguments: args })).json().result;
+    const txt = (r: any) => JSON.parse(r.content[0].text);
+    expect(txt(await chamar('sobra_criar_categoria', { nome: 'Mercado', limite_reais: 800 }))).toMatchObject({ criada: true, nome: 'Mercado' });
+    expect(txt(await chamar('sobra_criar_categoria', { nome: 'mercado', limite_reais: 900 }))).toMatchObject({ criada: false, nome: 'Mercado' });
+    expect(Number((await db.query<any>(`select limite_mensal from categories`)).rows[0].limite_mensal)).toBe(90000);
+    expect((await db.query<any>(`select count(*)::int n from categories`)).rows[0].n).toBe(1);
+    const itens = [{ valor_reais: 50, descricao: 'Feira', data: '2026-12-02', categoria: 'MERCADO' }];
+    await chamar('sobra_lancar_gastos', { itens, confirmar: true });
+    expect((await db.query<any>(`select c.nome from transactions t join categories c on c.id = t.category_id`)).rows[0].nome).toBe('Mercado');
+    const lista = txt(await chamar('sobra_categorias', { mes: '2026-12' }));
+    expect(lista.categorias[0]).toMatchObject({ nome: 'Mercado', gasto_no_mes: expect.stringMatching(/50,00/) });
+    const ruim = await chamar('sobra_lancar_gastos', { itens: [{ valor_reais: 5, descricao: 'X', categoria: 'Inexistente' }], confirmar: true });
+    expect(ruim.isError).toBe(true);
+    expect((await db.query<any>(`select count(*)::int n from transactions`)).rows[0].n).toBe(1);
+    const previa = txt(await chamar('sobra_lancar_gastos', { itens: [{ valor_reais: 5, descricao: 'X', categoria: 'Inexistente' }] }));
+    expect(previa.itens[0].categoria_inexistente).toBeTruthy();
   });
 });
 
