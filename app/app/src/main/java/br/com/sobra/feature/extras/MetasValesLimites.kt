@@ -40,6 +40,7 @@ import br.com.sobra.core.ui.Linha
 import br.com.sobra.core.ui.Icones
 import br.com.sobra.core.ui.Rotulo
 import br.com.sobra.core.ui.Segmentado
+import br.com.sobra.core.ui.SeletorMes
 import br.com.sobra.core.ui.Tela
 import br.com.sobra.core.ui.Topo
 import br.com.sobra.core.ui.Vazio
@@ -62,6 +63,9 @@ fun MetasTela(c: AppContainer, recarga: Int, aoVoltar: () -> Unit) {
     var nome by remember { mutableStateOf("") }
     var alvo by remember { mutableStateOf("") }
     var depositando by remember { mutableStateOf<Meta?>(null) }
+    var prazando by remember { mutableStateOf<Meta?>(null) }
+    var comPrazo by remember { mutableStateOf(false) }
+    var prazo by remember { mutableStateOf(java.time.YearMonth.parse(Competencia.atual()).plusMonths(5).toString()) }
     val va = Money.parse(alvo)
 
     Tela {
@@ -78,7 +82,24 @@ fun MetasTela(c: AppContainer, recarga: Int, aoVoltar: () -> Unit) {
                     }
                     Box(Modifier.padding(vertical = 8.dp)) { Barra(f) }
                     Rotulo("${Money.format(m.guardado)} de ${Money.format(m.alvo)} · faltam ${Money.format(m.falta)}")
-                    BotaoSecundario("Guardar", { depositando = m }, Modifier.padding(top = 10.dp))
+                    if (m.prazo != null && m.falta > 0) {
+                        Text(
+                            "Até ${Competencia.rotuloLongo(m.prazo)}: guardar ${Money.format(m.mensal)} por mês" + if (m.mesesRestantes > 0) " (${m.mesesRestantes} ${if (m.mesesRestantes == 1) "mês" else "meses"})" else "",
+                            color = cores.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Rotulo(
+                            when {
+                                m.atrasada -> "O prazo passou. Faltam ${Money.format(m.falta)}."
+                                m.faltaNoMes == 0L -> "Este mês: já guardou o combinado ✓"
+                                else -> "Este mês ainda faltam ${Money.format(m.faltaNoMes)}"
+                            },
+                            Modifier.padding(top = 2.dp),
+                        )
+                    } else if (m.prazo != null) Rotulo("Meta batida ✓", Modifier.padding(top = 8.dp))
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BotaoSecundario("Guardar", { depositando = m })
+                        BotaoSecundario(if (m.prazo == null) "Definir prazo" else "Mudar prazo", { prazando = m })
+                    }
                 }
             }
         }
@@ -86,10 +107,39 @@ fun MetasTela(c: AppContainer, recarga: Int, aoVoltar: () -> Unit) {
             Text("Nova meta", color = cores.ink, fontWeight = FontWeight.SemiBold)
             CampoTexto(nome, { nome = it }, "Nome", Modifier.padding(top = 8.dp))
             CampoDinheiro(alvo, { alvo = it }, "Quanto quer juntar", Modifier.padding(top = 8.dp))
+            Segmentado(listOf("sem" to "Sem prazo", "com" to "Até uma data"), if (comPrazo) "com" else "sem", { comPrazo = it == "com" }, Modifier.padding(top = 10.dp))
+            if (comPrazo) {
+                SeletorMes(prazo) { prazo = it }
+                val meses = java.time.temporal.ChronoUnit.MONTHS.between(java.time.YearMonth.parse(Competencia.atual()), java.time.YearMonth.parse(prazo)).toInt() + 1
+                if (meses < 1) Text("Escolha um mês a partir de agora.", color = cores.alert)
+                else if (va != null && va > 0) Rotulo("Guardando ${Money.format((va + meses - 1) / meses)} por mês durante $meses ${if (meses == 1) "mês" else "meses"}")
+            }
             BotaoPrimario("Criar meta", {
-                exec.rodar(aoFim = { nome = ""; alvo = ""; c.mudou() }) { c.api.criarMeta(nome.trim(), va!!) }
-            }, Modifier.padding(top = 10.dp), habilitado = nome.isNotBlank() && va != null && va > 0 && !exec.ocupado)
+                exec.rodar(aoFim = { nome = ""; alvo = ""; comPrazo = false; c.mudou() }) { c.api.criarMeta(nome.trim(), va!!, if (comPrazo) prazo else null) }
+            }, Modifier.padding(top = 10.dp), habilitado = nome.isNotBlank() && va != null && va > 0 && !exec.ocupado &&
+                (!comPrazo || prazo >= Competencia.atual()))
         }
+    }
+    prazando?.let { m ->
+        var comP by remember(m.id) { mutableStateOf(m.prazo != null) }
+        var p by remember(m.id) { mutableStateOf(m.prazo ?: java.time.YearMonth.parse(Competencia.atual()).plusMonths(5).toString()) }
+        AlertDialog(
+            onDismissRequest = { prazando = null }, containerColor = cores.surface,
+            title = { Text("Prazo de ${m.nome}", color = cores.ink) },
+            text = {
+                Column {
+                    Segmentado(listOf("sem" to "Sem prazo", "com" to "Até uma data"), if (comP) "com" else "sem", { comP = it == "com" })
+                    if (comP) SeletorMes(p) { p = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val novo = if (comP) p else null; prazando = null
+                    exec.rodar(aoFim = { c.mudou() }) { c.api.prazoMeta(m.id, novo) }
+                }, enabled = !comP || p >= Competencia.atual()) { Text("Salvar") }
+            },
+            dismissButton = { TextButton(onClick = { prazando = null }) { Text("Cancelar") } },
+        )
     }
     depositando?.let { m ->
         var valor by remember(m.id) { mutableStateOf("") }

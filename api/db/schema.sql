@@ -266,6 +266,7 @@ CREATE TABLE goals (
   nome        TEXT NOT NULL,
   alvo        centavos NOT NULL CHECK (alvo > 0),
   guardado    centavos NOT NULL DEFAULT 0 CHECK (guardado >= 0),
+  prazo       competencia,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at  TIMESTAMPTZ

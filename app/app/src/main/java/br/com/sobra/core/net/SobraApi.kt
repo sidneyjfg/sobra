@@ -203,7 +203,13 @@ class SobraApi(
 
     // --- metas
     suspend fun metas(): List<Meta> = get("/goals", ListSerializer(Meta.serializer()))
-    suspend fun criarMeta(nome: String, alvo: Long) { enviar("POST", "/goals", objeto { put("nome", nome); put("alvo", alvo) }) }
+    suspend fun criarMeta(nome: String, alvo: Long, prazo: String? = null) {
+        enviar("POST", "/goals", objeto { put("nome", nome); put("alvo", alvo); if (prazo != null) put("prazo", prazo) })
+    }
+    /** prazo = null tira o prazo da meta. */
+    suspend fun prazoMeta(id: String, prazo: String?) {
+        enviar("PATCH", "/goals/$id", objeto { if (prazo == null) put("prazo", kotlinx.serialization.json.JsonNull) else put("prazo", prazo) })
+    }
     suspend fun depositarMeta(id: String, valor: Long, data: String, clientId: String) {
         enviar("POST", "/goals/$id/deposits", objeto { put("valor", valor); put("data", data); put("clientId", clientId) })
     }

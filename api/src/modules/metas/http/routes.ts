@@ -1,22 +1,40 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { n, type Db } from '../../../shared/db';
-import { centavos, data, idParams, uuid } from '../../../shared/schemas';
+import { centavos, competencia, data, idParams, uuid } from '../../../shared/schemas';
+import { planoCofrinho } from '../domain/cofrinho';
 import { naoEncontrado } from '../../../shared/erros';
 import { rotaApagar } from '../../../shared/rotas';
 
-const fmt = (g: any) => ({ ...g, alvo: n(g.alvo), guardado: n(g.guardado), falta: Math.max(0, n(g.alvo) - n(g.guardado)) });
+const mesAtual = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
+
+const fmt = (g: any, mes: string) => {
+  const alvo = n(g.alvo), guardado = n(g.guardado), prazo: string | null = g.prazo ?? null;
+  const plano = planoCofrinho(alvo, guardado, n(g.no_mes ?? 0), prazo, mes);
+  return { id: g.id, nome: g.nome, alvo, guardado, falta: Math.max(0, alvo - guardado), prazo, ...(plano ?? {}) };
+};
 
 export const metasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
-  app.get('/goals', async () => (await db.query(`select id, nome, alvo, guardado from goals where deleted_at is null order by nome`)).rows.map(fmt));
+  app.get('/goals', async () => {
+    const mes = mesAtual();
+    const r = await db.query(
+      `select g.id, g.nome, g.alvo, g.guardado, g.prazo,
+              coalesce((select sum(d.valor) from goal_deposits d where d.goal_id = g.id and d.deleted_at is null and d.competencia = $1), 0) as no_mes
+         from goals g where g.deleted_at is null order by g.nome`, [mes]);
+    return r.rows.map((g) => fmt(g, mes));
+  });
   app.post('/goals', async (req, rep) => {
-    const b = z.object({ nome: z.string().min(1).max(60), alvo: centavos }).parse(req.body);
-    return rep.code(201).send((await db.query(`insert into goals (nome, alvo) values ($1,$2) returning id`, [b.nome, b.alvo])).rows[0]);
+    const b = z.object({ nome: z.string().min(1).max(60), alvo: centavos, prazo: competencia.nullable().optional() }).parse(req.body);
+    return rep.code(201).send((await db.query(`insert into goals (nome, alvo, prazo) values ($1,$2,$3) returning id`, [b.nome, b.alvo, b.prazo ?? null])).rows[0]);
   });
   app.patch('/goals/:id', async (req) => {
     const { id } = idParams.parse(req.params);
-    const b = z.object({ nome: z.string().min(1).max(60).optional(), alvo: centavos.optional() }).parse(req.body);
-    const r = await db.query(`update goals set nome = coalesce($2,nome), alvo = coalesce($3,alvo) where id = $1 and deleted_at is null returning id`, [id, b.nome ?? null, b.alvo ?? null]);
+    const b = z.object({ nome: z.string().min(1).max(60).optional(), alvo: centavos.optional(), prazo: competencia.nullable().optional() }).parse(req.body);
+    // prazo: ausente = não mexe; null = tira o prazo; AAAA-MM = define
+    const r = await db.query(
+      `update goals set nome = coalesce($2,nome), alvo = coalesce($3,alvo), prazo = case when $4::boolean then $5::competencia else prazo end
+        where id = $1 and deleted_at is null returning id`,
+      [id, b.nome ?? null, b.alvo ?? null, b.prazo !== undefined, b.prazo ?? null]);
     if (!r.rows.length) throw naoEncontrado('Meta');
     return { id };
   });

@@ -41,6 +41,18 @@ object DemoServidor {
     private val vales = mutableListOf<Vale>()
     private val movimentos = mutableMapOf<String, MutableList<MovimentoVale>>()
     private val metas = mutableListOf<Meta>()
+    private val guardadoNoMes = mutableMapOf<String, Long>()
+    /** Mesmo cálculo da API: parcela do mês = (falta) / meses até o prazo, contando o mês atual. */
+    private fun comPlano(g: Meta): Meta {
+        val prazo = g.prazo ?: return g.copy(mesesRestantes = 0, mensal = 0, faltaNoMes = 0, atrasada = false)
+        val falta = (g.alvo - g.guardado).coerceAtLeast(0)
+        if (falta == 0L) return g.copy(mesesRestantes = 0, mensal = 0, faltaNoMes = 0, atrasada = false)
+        val meses = java.time.temporal.ChronoUnit.MONTHS.between(java.time.YearMonth.parse(Competencia.atual()), java.time.YearMonth.parse(prazo)).toInt() + 1
+        if (meses < 1) return g.copy(mesesRestantes = 0, mensal = falta, faltaNoMes = falta, atrasada = true)
+        val noMes = guardadoNoMes[g.id] ?: 0L
+        val mensal = (falta + noMes + meses - 1) / meses
+        return g.copy(mesesRestantes = meses, mensal = mensal, faltaNoMes = (mensal - noMes).coerceAtLeast(0), atrasada = false)
+    }
     private val agendas = mutableListOf<Ocorrencia>()
     private val categorias = mutableListOf<Categoria>()
     private var tema = "sistema"
@@ -106,7 +118,7 @@ object DemoServidor {
         val vale = Vale(id(), "Vale-alimentação", 45000)
         vales += vale
         movimentos[vale.id] = mutableListOf(MovimentoVale(id(), "entrada", 60000, null, "$hoje-01"), MovimentoVale(id(), "saida", 15000, "Padaria", "$hoje-09"))
-        metas += Meta(id(), "Viagem de fim de ano", 500000, 150000, 350000)
+        metas += comPlano(Meta(id(), "Viagem de fim de ano", 500000, 150000, 350000, prazo = Competencia.atual().let { java.time.YearMonth.parse(it).plusMonths(5).toString() }))
         agendas += Ocorrencia(id(), id(), eu.id, "Salário Rafa", "income", 5)
         agendas += Ocorrencia(id(), id(), ela.id, "Salário Bia", "income", 7)
         categorias += Categoria(id(), "Mercado", 120000, 38000)
@@ -307,10 +319,15 @@ object DemoServidor {
             }
             "goals" -> {
                 if (m == "GET") return lista(Meta.serializer(), metas)
-                if (m == "POST" && a1 == null) { val alvo = b.num("alvo") ?: 0; metas += Meta(id(), b.txt("nome") ?: "Meta", alvo, 0, alvo); return Resposta(201, "{}") }
+                if (m == "POST" && a1 == null) { val alvo = b.num("alvo") ?: 0; metas += comPlano(Meta(id(), b.txt("nome") ?: "Meta", alvo, 0, alvo, prazo = b.txt("prazo"))); return Resposta(201, "{}") }
+                if (m == "PATCH" && a1 != null && a2 == null) {
+                    val i = metas.indexOfFirst { it.id == a1 }
+                    if (i >= 0) metas[i] = comPlano(metas[i].copy(prazo = b.txt("prazo")))
+                    return vazio
+                }
                 if (a2 == "deposits") {
                     val i = metas.indexOfFirst { it.id == a1 }
-                    if (i >= 0) { val g = metas[i].guardado + (b.num("valor") ?: 0); metas[i] = metas[i].copy(guardado = g, falta = (metas[i].alvo - g).coerceAtLeast(0)) }
+                    if (i >= 0) { val g = metas[i].guardado + (b.num("valor") ?: 0); guardadoNoMes[a1!!] = (guardadoNoMes[a1] ?: 0L) + (b.num("valor") ?: 0); metas[i] = comPlano(metas[i].copy(guardado = g, falta = (metas[i].alvo - g).coerceAtLeast(0))) }
                     return Resposta(201, "{}")
                 }
             }

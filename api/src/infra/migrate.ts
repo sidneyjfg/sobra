@@ -11,6 +11,7 @@ export async function iniciarBanco(db: Db): Promise<'criado' | 'ja-existia'> {
       add column if not exists dono text not null default 'eu' check (dono in ('eu','ela')),
       add column if not exists origem competencia,
       add column if not exists vence competencia`);
+    await db.query(`alter table goals add column if not exists prazo competencia`);
     return 'ja-existia';
   }
   const sql = readFileSync(fileURLToPath(new URL('../../db/schema.sql', import.meta.url)), 'utf8');
