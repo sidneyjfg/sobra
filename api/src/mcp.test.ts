@@ -5,6 +5,7 @@ import { buildApp } from './app';
 import type { Db } from './shared/db';
 import { criarCofre } from './shared/cripto';
 import { disponivelDoMes, simularCompra } from './modules/mcp/domain/simular';
+import { projetarMes, compararCategorias, variacaoPct } from './modules/mcp/domain/relatorios';
 
 const TOKEN = 'a'.repeat(40);
 const envolver = (p: any): Db => ({
@@ -35,7 +36,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -72,6 +73,61 @@ describe('MCP', () => {
     const { app } = await montar(TOKEN);
     const r = await app.inject({ method: 'POST', url: `/mcp/${TOKEN}`, payload: { jsonrpc: '2.0', method: 'notifications/initialized' } });
     expect(r.statusCode).toBe(202);
+  });
+});
+
+describe('relatórios do MCP', () => {
+  async function com(rpc: any, db: Db) {
+    const chamar = async (name: string, args: unknown = {}) => JSON.parse((await rpc('tools/call', { name, arguments: args })).json().result.content[0].text);
+    const cat = (await db.query<any>(`insert into categories (nome, limite_mensal) values ('Mercado', 10000) returning id`)).rows[0].id;
+    const ins = (v: number, nome: string, dono: string, data: string, comp: string, c: string | null) =>
+      db.query(`insert into transactions (valor, estabelecimento, dono, data, competencia, origem, status, dedup_hash, category_id) values ($1,$2,$3,$4,$5,'manual','confirmada',$6,$7)`, [v, nome, dono, data, comp, nome + data, c]);
+    await ins(15000, 'Mercado A', 'casa', '2026-11-05', '2026-11', cat);
+    await ins(20000, 'Mercado B', 'casa', '2026-12-05', '2026-12', cat);
+    await ins(3000, 'Cinema', 'eu', '2026-12-06', '2026-12', null);
+    return chamar;
+  }
+  it('resumo, categorias e comparação', async () => {
+    const { rpc, db } = await montar(TOKEN);
+    const chamar = await com(rpc, db);
+    const r = await chamar('sobra_resumo_mes', { mes: '2026-12' });
+    expect(r.gastos_do_mes.casa).toMatch(/200,00/);
+    expect(r.gastos_do_mes.seus).toMatch(/30,00/);
+    expect(r.maiores_gastos[0].descricao).toBe('Mercado B');
+    expect(r.categorias_acima_do_limite[0].categoria).toBe('Mercado');
+    const c = await chamar('sobra_gastos_por_categoria', { mes: '2026-12' });
+    expect(c.categorias[0]).toMatchObject({ categoria: 'Mercado', variacao_pct: 33, usou_do_limite_pct: 200 });
+    expect(c.categorias.map((x: any) => x.categoria)).toContain('Sem categoria');
+    const m = await chamar('sobra_comparar_meses', { mes: '2026-12', contra: '2026-11' });
+    expect(m.linhas.gastos_casa.variacao_pct).toBe(33);
+  });
+  it('projeção e cofrinhos respondem', async () => {
+    const { rpc, db } = await montar(TOKEN);
+    const chamar = await com(rpc, db);
+    const p = await chamar('sobra_projecao_mes');
+    expect(['baixa', 'media', 'alta']).toContain(p.confianca);
+    await db.query(`insert into goals (nome, alvo, prazo) values ('Viagem', 600000, '2099-12')`);
+    const g = await chamar('sobra_cofrinhos');
+    expect(g.cofrinhos[0]).toMatchObject({ nome: 'Viagem', prazo: '2099-12' });
+    expect(g.cofrinhos[0].guardar_por_mes).toMatch(/R\$/);
+  });
+});
+
+describe('relatorios (funções puras)', () => {
+  it('projeção mantém o ritmo e avisa a confiança', () => {
+    const p = projetarMes(100000, { eu: 50000, ela: 40000 }, { casa: 30000, eu: 3000, ela: 0 }, 10, 30);
+    expect(p.ritmoDiario).toEqual({ casa: 3000, eu: 300, ela: 0 });
+    expect(p.diasRestantes).toBe(20);
+    expect(p.livreNoFim).toBe(100000 - 60000);
+    expect(p.saldosNoFim).toEqual({ eu: 50000 - 6000, ela: 40000 });
+    expect(p.confianca).toBe('media');
+    expect(projetarMes(0, { eu: 0, ela: 0 }, { casa: 0, eu: 0, ela: 0 }, 3, 30).confianca).toBe('baixa');
+  });
+  it('categorias: ordena pelo maior gasto e calcula variação', () => {
+    const l = compararCategorias(new Map([['A', { v: 100, limite: null }], ['B', { v: 300, limite: 200 }]]), new Map([['A', 50], ['C', 10]]));
+    expect(l.map((x) => x.categoria)).toEqual(['B', 'A', 'C']);
+    expect(variacaoPct(100, 50)).toBe(100);
+    expect(variacaoPct(10, 0)).toBeNull();
   });
 });
 
