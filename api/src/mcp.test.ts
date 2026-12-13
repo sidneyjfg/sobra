@@ -5,6 +5,7 @@ import { buildApp } from './app';
 import type { Db } from './shared/db';
 import { criarCofre } from './shared/cripto';
 import { disponivelDoMes, simularCompra } from './modules/mcp/domain/simular';
+import { somarMeses } from './modules/metas/domain/cofrinho';
 import { projetarMes, compararCategorias, variacaoPct } from './modules/mcp/domain/relatorios';
 
 const TOKEN = 'a'.repeat(40);
@@ -36,7 +37,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -110,6 +111,33 @@ describe('relatórios do MCP', () => {
     const g = await chamar('sobra_cofrinhos');
     expect(g.cofrinhos[0]).toMatchObject({ nome: 'Viagem', prazo: '2099-12' });
     expect(g.cofrinhos[0].guardar_por_mes).toMatch(/R\$/);
+  });
+});
+
+describe('metas pelo MCP', () => {
+  it('simula nos dois sentidos e cria só depois de confirmar', async () => {
+    const { rpc, db } = await montar(TOKEN);
+    const chamar = async (name: string, args: unknown = {}) => (await rpc('tools/call', { name, arguments: args })).json().result;
+    const txt = (r: any) => JSON.parse(r.content[0].text);
+    const hojeSP = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
+    const mais = (k: number) => somarMeses(hojeSP, k);
+    const a = txt(await chamar('sobra_simular_meta', { valor_total_reais: 6000, ate_mes: mais(5) }));
+    expect(a).toMatchObject({ meses: 6, ultimo_mes_de_deposito: mais(5) });
+    expect(a.guardar_por_mes).toMatch(/1\.000,00/);
+    const b = txt(await chamar('sobra_simular_meta', { valor_total_reais: 6000, por_mes_reais: 800, ja_guardado_reais: 400 }));
+    expect(b.meses).toBe(7); // faltam 5600 / 800
+    expect(b.ultimo_mes_de_deposito).toBe(mais(6));
+    expect((await chamar('sobra_simular_meta', { valor_total_reais: 100 })).isError).toBe(true);
+    expect(txt(await chamar('sobra_simular_meta', { valor_total_reais: 100, ate_mes: '2020-01' })).possivel).toBe(false);
+    const previa = txt(await chamar('sobra_criar_meta', { nome: 'Viagem', valor_total_reais: 6000, ate_mes: mais(5) }));
+    expect(previa.criada).toBe(false);
+    expect((await db.query<any>(`select count(*)::int n from goals`)).rows[0].n).toBe(0);
+    expect(txt(await chamar('sobra_criar_meta', { nome: 'Viagem', valor_total_reais: 6000, ate_mes: mais(5), confirmar: true })).criada).toBe(true);
+    const g = (await db.query<any>(`select alvo, prazo from goals`)).rows[0];
+    expect([Number(g.alvo), g.prazo]).toEqual([600000, mais(5)]);
+    expect(txt(await chamar('sobra_criar_meta', { nome: 'viagem', valor_total_reais: 1, confirmar: true })).criada).toBe(false);
+    const lista = txt(await chamar('sobra_cofrinhos'));
+    expect(lista.cofrinhos[0].guardar_por_mes).toMatch(/1\.000,00/);
   });
 });
 

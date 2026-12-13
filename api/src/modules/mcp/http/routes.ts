@@ -9,7 +9,7 @@ import { carregarPote } from '../../pote/http/routes';
 import { mesAnterior } from '../../contas/domain/copiar-fixos';
 import { disponivelDoMes, simularCompra } from '../domain/simular';
 import { compararCategorias, projetarMes, variacaoPct } from '../domain/relatorios';
-import { planoCofrinho } from '../../metas/domain/cofrinho';
+import { planoCofrinho, simularMeta } from '../../metas/domain/cofrinho';
 import { carregarParcelados } from '../../parcelados/http/repo';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -122,6 +122,37 @@ const FERRAMENTAS = [
       required: ['nome'],
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
+  {
+    name: 'sobra_simular_meta',
+    description: 'Simula um cofrinho sem criar nada. Dois jeitos: (1) informe valor_total_reais e ate_mes e ele diz quanto guardar por mês; (2) informe valor_total_reais e por_mes_reais e ele diz em quantos meses e até que mês você chega lá. Também mostra se a parcela cabe no saldo de quem vai guardar (padrão: eu).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        valor_total_reais: { type: 'number', description: 'Quanto quer juntar no total, em reais.' },
+        ate_mes: { type: 'string', description: 'AAAA-MM: mês em que quer ter o valor (conta o mês atual como o primeiro).' },
+        por_mes_reais: { type: 'number', description: 'Quanto consegue guardar por mês, em reais.' },
+        ja_guardado_reais: { type: 'number', description: 'Quanto já tem guardado para essa meta (opcional).' },
+        quem: { type: 'string', enum: ['eu', 'ela'], description: 'De quem sai o dinheiro. Padrão: eu.' },
+      },
+      required: ['valor_total_reais'],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sobra_criar_meta',
+    description: 'Cria um cofrinho (meta) com valor total e, se quiser, prazo. Primeiro chame com confirmar=false para mostrar a prévia (inclui quanto guardar por mês); só chame com confirmar=true depois que o usuário aprovar. Não faz depósito.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nome: { type: 'string' },
+        valor_total_reais: { type: 'number' },
+        ate_mes: { type: 'string', description: 'AAAA-MM (opcional).' },
+        confirmar: { type: 'boolean', description: 'false = prévia (padrão). true = cria de verdade.' },
+      },
+      required: ['nome', 'valor_total_reais'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
   },
   {
     name: 'sobra_lancar_gastos',
@@ -395,6 +426,41 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
     await db.query(`insert into categories (nome, limite_mensal) values ($1,$2)`, [a.nome, limite]);
     await auditar(db, 'mcp_criou_categoria', { detalhe: { nome: a.nome } });
     return JSON.stringify({ criada: true, nome: a.nome, limite_mensal: limite === null ? 'sem limite' : reais(limite) });
+  }
+  if (nome === 'sobra_simular_meta') {
+    const a = z.object({
+      valor_total_reais: z.number().positive().max(100_000_000), ate_mes: competenciaSchema.optional(),
+      por_mes_reais: z.number().positive().max(100_000_000).optional(), ja_guardado_reais: z.number().min(0).max(100_000_000).default(0),
+      quem: z.enum(['eu', 'ela']).default('eu'),
+    }).parse(args ?? {});
+    if (!a.ate_mes && !a.por_mes_reais) throw Object.assign(new Error('Informe ate_mes (para saber quanto guardar por mês) ou por_mes_reais (para saber quando chega lá).'), { issues: [{ path: ['ate_mes'], message: 'falta ate_mes ou por_mes_reais' }] });
+    const mes = hoje().slice(0, 7);
+    const falta = Math.max(0, paraCentavos(a.valor_total_reais) - paraCentavos(a.ja_guardado_reais));
+    const sim = simularMeta(falta, mes, { ate: a.ate_mes, porMes: a.por_mes_reais === undefined ? undefined : paraCentavos(a.por_mes_reais) });
+    if (!sim) return JSON.stringify({ possivel: false, mensagem: 'Esse mês já passou. Escolha um mês a partir de agora.' });
+    const [pote, ant] = await Promise.all([carregarPote(db, mes), carregarPote(db, mesAnterior(mes))]);
+    const disp = disponivelDoMes(pote, ant);
+    const c = simularCompra(disp, a.quem, sim.mensal);
+    return JSON.stringify({
+      falta_guardar: reais(falta), meses: sim.meses, ultimo_mes_de_deposito: sim.terminaEm,
+      guardar_por_mes: reais(sim.mensal),
+      cabe_no_saldo_deste_mes: { quem: a.quem, veredito: c.veredito, saldo_hoje: reais(c.disponivel), sobraria_depois_da_parcela: reais(c.restante), estimado: c.estimado },
+      observacao: 'O saldo de hoje já desconta contas, parcelas e gastos do mês. Depósitos em metas saem do saldo de "eu". A parcela é arredondada para cima.',
+    });
+  }
+  if (nome === 'sobra_criar_meta') {
+    const a = z.object({ nome: z.string().trim().min(1).max(60), valor_total_reais: z.number().positive().max(100_000_000), ate_mes: competenciaSchema.optional(), confirmar: z.boolean().default(false) }).parse(args ?? {});
+    const alvo = paraCentavos(a.valor_total_reais); centavosSchema.parse(alvo);
+    const mes = hoje().slice(0, 7);
+    const sim = a.ate_mes ? simularMeta(alvo, mes, { ate: a.ate_mes }) : null;
+    if (a.ate_mes && !sim) return JSON.stringify({ criada: false, mensagem: 'Esse mês já passou. Escolha um mês a partir de agora.' });
+    const resumo = { nome: a.nome, alvo: reais(alvo), prazo: a.ate_mes ?? 'sem prazo', ...(sim ? { guardar_por_mes: reais(sim.mensal), meses: sim.meses } : {}) };
+    if (!a.confirmar) return JSON.stringify({ criada: false, mensagem: 'Prévia. Mostre ao usuário e chame de novo com confirmar=true se ele aprovar.', meta: resumo });
+    const ja = await db.query(`select 1 from goals where lower(nome) = lower($1) and deleted_at is null limit 1`, [a.nome]);
+    if (ja.rows.length) return JSON.stringify({ criada: false, mensagem: 'Já existe uma meta com esse nome. Escolha outro nome.' });
+    await db.query(`insert into goals (nome, alvo, prazo) values ($1,$2,$3)`, [a.nome, alvo, a.ate_mes ?? null]);
+    await auditar(db, 'mcp_criou_meta', { detalhe: { nome: a.nome } });
+    return JSON.stringify({ criada: true, meta: resumo });
   }
   if (nome === 'sobra_lancar_gastos') {
     const a = lancarArgs.parse(args);
