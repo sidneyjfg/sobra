@@ -10,6 +10,7 @@ import { mesAnterior } from '../../contas/domain/copiar-fixos';
 import { disponivelDoMes, simularCompra } from '../domain/simular';
 import { compararCategorias, projetarMes, variacaoPct } from '../domain/relatorios';
 import { planoCofrinho } from '../../metas/domain/cofrinho';
+import { carregarParcelados } from '../../parcelados/http/repo';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -78,6 +79,31 @@ const FERRAMENTAS = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: 'sobra_listar_gastos',
+    description: 'Lista o que pesa no mês, separado por dono: casa, eu (Sidney), ela (namorada) ou todos. Traz compras do dia a dia, contas, parcelas e dívidas, cada uma com nome e valor, e o subtotal de cada dono.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mes: { type: 'string', description: 'AAAA-MM. Padrão: mês atual.' },
+        quem: { type: 'string', enum: ['casa', 'eu', 'ela', 'todos'], description: 'De quem listar. Padrão: todos.' },
+        so_compras: { type: 'boolean', description: 'true = só as compras lançadas (sem contas, parcelas e dívidas).' },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sobra_composicao_livre',
+    description: 'Mostra, passo a passo, o que foi descontado para chegar ao Livre da casa e ao saldo de cada um (eu = Sidney, ela = namorada): as linhas somam exatamente o valor final. Use para explicar "por que meu saldo é esse?".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mes: { type: 'string', description: 'AAAA-MM. Padrão: mês atual.' },
+        quem: { type: 'string', enum: ['casa', 'eu', 'ela', 'todos'], description: 'casa = Livre da casa; eu/ela = saldo pessoal. Padrão: todos.' },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'sobra_lancar_gastos',
     description: 'Lança vários gastos de uma vez. Sempre chame primeiro com confirmar=false para mostrar a prévia ao usuário; só chame de novo com confirmar=true depois que ele aprovar a lista. Cada item: valor_reais, descricao, dono (casa/eu/ela), data (AAAA-MM-DD, padrão hoje) e vencimento (só cartão que cai em outro mês).',
     inputSchema: {
@@ -108,6 +134,49 @@ async function aPagar(db: Db, mes: string) {
     `select coalesce(sum(valor),0) as s from bill_instances bi join bills b on b.id = bi.bill_id
      where bi.competencia = $1 and bi.status <> 'paga' and b.deleted_at is null`, [mes]);
   return Number(r.rows[0]?.s ?? 0);
+}
+
+type Dono3 = 'casa' | 'eu' | 'ela';
+interface Item { descricao: string; tipo: 'compra' | 'conta' | 'parcela' | 'divida'; dono: Dono3; valor: number; detalhe?: string; cartao?: boolean; pendente?: boolean }
+
+/** Tudo que pesa no mês, no mesmo critério do Pote (competência do mês). */
+async function itensDoMes(db: Db, mes: string): Promise<Item[]> {
+  const itens: Item[] = [];
+  const compras = await db.query<any>(
+    `select t.estabelecimento, t.valor, t.dono, to_char(t.data,'DD/MM') as dia, to_char(t.data,'YYYY-MM') as mes_compra, t.status, c.nome as categoria
+       from transactions t left join categories c on c.id = t.category_id
+      where t.competencia = $1 and t.deleted_at is null order by t.data, t.estabelecimento`, [mes]);
+  for (const t of compras.rows) {
+    const cartao = t.mes_compra < mes ? ' · cartão (compra de ' + t.mes_compra + ')' : '';
+    itens.push({ descricao: t.estabelecimento, tipo: 'compra', dono: t.dono, valor: Number(t.valor), cartao: t.mes_compra < mes, pendente: t.status !== 'confirmada',
+      detalhe: `${t.dia}${t.categoria ? ' · ' + t.categoria : ''}${cartao}${t.status === 'a_classificar' ? ' · ainda não confirmada (não entra no cálculo)' : ''}` });
+  }
+  const contas = await db.query<any>(
+    `select b.nome, b.dono, bi.valor, bi.status, bi.estimada from bill_instances bi join bills b on b.id = bi.bill_id
+      where bi.competencia = $1 and b.deleted_at is null order by b.dia_venc, b.nome`, [mes]);
+  for (const c of contas.rows) itens.push({ descricao: c.nome, tipo: 'conta', dono: c.dono, valor: Number(c.valor), detalhe: `${c.status}${c.estimada ? ' · valor estimado' : ''}` });
+  const { planos, parcelas } = await carregarParcelados(db);
+  const porPlano = new Map(planos.map((p) => [p.id, p]));
+  for (const p of parcelas.filter((x) => x.competencia === mes && porPlano.has(x.planoId))) {
+    const pl = porPlano.get(p.planoId)!;
+    itens.push({ descricao: pl.descricao, tipo: 'parcela', dono: (pl.dono ?? 'casa') as Dono3, valor: Number(p.valor), detalhe: `${p.numero}/${pl.nParcelas}` });
+  }
+  const dividas = await db.query<any>(
+    `select d.descricao, p.nome as pessoa, d.dono, d.total from debts d join people p on p.id = d.person_id
+      where d.deleted_at is null and coalesce(d.vence, d.origem) = $1 order by p.nome`, [mes]);
+  for (const d of dividas.rows) itens.push({ descricao: `${d.pessoa}${d.descricao ? ' (' + d.descricao + ')' : ''}`, tipo: 'divida', dono: d.dono, valor: Number(d.total), detalhe: 'dívida' });
+  return itens;
+}
+
+type Linha = { descricao: string; valor: number };
+/** Fecha a conta: se as linhas não explicam o valor final, mostra a diferença em vez de esconder. */
+function fechar(inicial: Linha, descontos: Linha[], final: number, rotuloFinal: string, rotuloOutros: string) {
+  const somaDesc = descontos.reduce((a, l) => a + l.valor, 0);
+  const resto = inicial.valor - somaDesc - final;
+  const linhas = [{ descricao: inicial.descricao, valor: reais(inicial.valor) },
+    ...descontos.map((l) => ({ descricao: `− ${l.descricao}`, valor: reais(-l.valor) }))];
+  if (resto !== 0) linhas.push({ descricao: `− ${rotuloOutros}`, valor: reais(-resto) });
+  return { linhas, [rotuloFinal]: reais(final) };
 }
 
 /** Gastos confirmados do mês por dono. diaADia = só compras feitas no próprio mês (sem fatura de cartão que vence nele). */
@@ -233,6 +302,59 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
       return { nome: g.nome, alvo: reais(alvo), guardado: reais(guardado), falta: reais(Math.max(0, alvo - guardado)), prazo: g.prazo ?? 'sem prazo',
         ...(p ? { guardar_por_mes: reais(p.mensal), meses_restantes: p.mesesRestantes, falta_guardar_neste_mes: reais(p.faltaNoMes), prazo_vencido: p.atrasada } : {}) };
     }) });
+  }
+  if (nome === 'sobra_listar_gastos') {
+    const a = z.object({ mes: competenciaSchema.optional(), quem: z.enum(['casa', 'eu', 'ela', 'todos']).default('todos'), so_compras: z.boolean().default(false) }).parse(args ?? {});
+    const mes = a.mes ?? hoje().slice(0, 7);
+    const todos = (await itensDoMes(db, mes)).filter((i) => !a.so_compras || i.tipo === 'compra');
+    const donos: Dono3[] = a.quem === 'todos' ? ['casa', 'eu', 'ela'] : [a.quem];
+    const nomeDono = { casa: 'casa', eu: 'seus (Sidney)', ela: 'dela' } as const;
+    const out: Record<string, unknown> = {};
+    for (const d of donos) {
+      const lista = todos.filter((i) => i.dono === d);
+      out[nomeDono[d]] = { subtotal: reais(lista.reduce((s, i) => s + i.valor, 0)), itens: lista.map((i) => ({ descricao: i.descricao, tipo: i.tipo, valor: reais(i.valor), ...(i.detalhe ? { detalhe: i.detalhe } : {}) })) };
+    }
+    return JSON.stringify({ mes, ...out });
+  }
+  if (nome === 'sobra_composicao_livre') {
+    const a = z.object({ mes: competenciaSchema.optional(), quem: z.enum(['casa', 'eu', 'ela', 'todos']).default('todos') }).parse(args ?? {});
+    const mes = a.mes ?? hoje().slice(0, 7);
+    const [pote, ant] = await Promise.all([carregarPote(db, mes), carregarPote(db, mesAnterior(mes))]);
+    const d = disponivelDoMes(pote, ant);
+    const itens = await itensDoMes(db, mes);
+    const resp: Record<string, unknown> = { mes, ...(d.estimado ? { aviso: 'Mês sem salário lançado: o ponto de partida é uma estimativa pelo mês anterior.' } : {}) };
+    if (a.quem === 'casa' || a.quem === 'todos') {
+      const casa = itens.filter((i) => i.dono === 'casa');
+      const confirmadas = casa.filter((i) => !i.pendente);
+      const fixas = confirmadas.filter((i) => i.tipo === 'conta' || i.tipo === 'parcela');
+      const cartoes = confirmadas.filter((i) => i.tipo === 'compra' && i.cartao);
+      const diaADia = confirmadas.filter((i) => i.tipo === 'compra' && !i.cartao);
+      const descontos: Linha[] = fixas.map((i) => ({ descricao: `${i.descricao}${i.detalhe && i.tipo === 'parcela' ? ' (' + i.detalhe + ')' : ''}`, valor: i.valor }));
+      if (d.estimado) {
+        for (const c of cartoes) descontos.push({ descricao: `${c.descricao} (cartão)`, valor: c.valor });
+        if (pote.comprometido.deficit > 0) descontos.push({ descricao: 'Déficit do mês anterior', valor: pote.comprometido.deficit });
+        descontos.push({ descricao: 'Gastos da casa do mês anterior (estimativa)', valor: ant.gastosCasa });
+        resp.livre_da_casa = fechar({ descricao: 'Salários do mês anterior (estimativa)', valor: ant.entradas }, descontos, d.livre, 'livre_da_casa', 'Outros ajustes');
+      } else {
+        for (const g of diaADia) descontos.push({ descricao: g.descricao, valor: g.valor });
+        for (const c of cartoes) descontos.push({ descricao: `${c.descricao} (cartão)`, valor: c.valor });
+        if (pote.comprometido.deficit > 0) descontos.push({ descricao: 'Déficit do mês anterior', valor: pote.comprometido.deficit });
+        resp.livre_da_casa = fechar({ descricao: 'Entradas (salários)', valor: pote.entradas }, descontos, d.livre, 'livre_da_casa', 'Outros ajustes');
+      }
+    }
+    for (const q of ['eu', 'ela'] as const) {
+      if (a.quem !== q && a.quem !== 'todos') continue;
+      const meus = itens.filter((i) => i.dono === q && !i.pendente);
+      const descontos: Linha[] = meus.map((i) => ({ descricao: `${i.descricao}${i.detalhe && i.tipo === 'parcela' ? ' (' + i.detalhe + ')' : ''}`, valor: i.valor }));
+      if (q === 'eu') {
+        const m = await db.query<{ s: number | null }>(`select coalesce(sum(valor),0) as s from goal_deposits where competencia = $1 and deleted_at is null`, [mes]);
+        const guardado = Number(m.rows[0]?.s ?? 0);
+        if (guardado > 0) descontos.push({ descricao: 'Guardado em metas neste mês', valor: guardado });
+      }
+      const metade = d.estimado ? (q === 'ela' ? Math.floor(d.livre / 2) : d.livre - Math.floor(d.livre / 2)) : pote.saldos[q];
+      resp[q === 'eu' ? 'seu_saldo' : 'saldo_dela'] = fechar({ descricao: 'Sua metade do Livre'.replace('Sua', q === 'eu' ? 'Sua' : 'A dela'), valor: metade }, descontos, d.saldos[q], q === 'eu' ? 'seu_saldo' : 'saldo_dela', 'Outros ajustes');
+    }
+    return JSON.stringify(resp);
   }
   if (nome === 'sobra_lancar_gastos') {
     const a = lancarArgs.parse(args);

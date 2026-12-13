@@ -36,7 +36,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -110,6 +110,35 @@ describe('relatórios do MCP', () => {
     const g = await chamar('sobra_cofrinhos');
     expect(g.cofrinhos[0]).toMatchObject({ nome: 'Viagem', prazo: '2099-12' });
     expect(g.cofrinhos[0].guardar_por_mes).toMatch(/R\$/);
+  });
+});
+
+describe('listar e compor', () => {
+  it('as linhas somam exatamente o Livre e os saldos (mês com salário)', async () => {
+    const { rpc, db } = await montar(TOKEN);
+    const chamar = async (name: string, args: unknown = {}) => JSON.parse((await rpc('tools/call', { name, arguments: args })).json().result.content[0].text);
+    const eu = (await db.query<any>(`insert into people (nome, tipo) values ('Sid','eu') returning id`)).rows[0].id;
+    const ela = (await db.query<any>(`insert into people (nome, tipo) values ('Ana','ela') returning id`)).rows[0].id;
+    const mae = (await db.query<any>(`insert into people (nome, tipo) values ('Mae','terceiro') returning id`)).rows[0].id;
+    await db.query(`insert into incomes (person_id, tipo, valor, competencia, recebido_em) values ($1,'salario',500000,'2026-12','2026-12-05'),($2,'salario',500000,'2026-12','2026-12-05')`, [eu, ela]);
+    const b = (await db.query<any>(`insert into bills (nome, valor_padrao, tipo, variavel, dia_venc, dono, inicio) values ('Aluguel',200000,'fixa',false,5,'casa','2026-12'),('Academia',11000,'fixa',false,10,'eu','2026-12') returning id`)).rows;
+    for (const x of b) await db.query(`insert into bill_instances (bill_id, competencia, valor, estimada, status) values ($1,'2026-12',(select valor_padrao from bills where id=$1),false,'aberta')`, [x.id]);
+    const ins = (v: number, n: string, dono: string, data: string, comp: string) =>
+      db.query(`insert into transactions (valor, estabelecimento, dono, data, competencia, origem, status, dedup_hash) values ($1,$2,$3,$4,$5,'manual','confirmada',$6)`, [v, n, dono, data, comp, n]);
+    await ins(30000, 'Mercado', 'casa', '2026-12-04', '2026-12');
+    await ins(40000, 'Nubank nov', 'casa', '2026-11-20', '2026-12');
+    await ins(5000, 'Uber', 'eu', '2026-12-06', '2026-12');
+    await db.query(`insert into debts (person_id, forma, total, saldo, descricao, dono, origem, vence) values ($1,'pix',20000,20000,'Emprestimo','eu','2026-11','2026-12')`, [mae]);
+    const l = await chamar('sobra_listar_gastos', { mes: '2026-12', quem: 'eu' });
+    expect(l['seus (Sidney)'].itens.map((i: any) => i.descricao)).toEqual(expect.arrayContaining(['Uber', 'Academia']));
+    const c = await chamar('sobra_composicao_livre', { mes: '2026-12' });
+    const soma = (linhas: any[]) => linhas.reduce((s, x) => s + Number(String(x.valor).replace(/[^\d,-]/g, '').replace(',', '.')), 0);
+    for (const k of ['livre_da_casa', 'seu_saldo', 'saldo_dela']) {
+      expect(c[k].linhas.some((x: any) => /Outros ajustes/.test(x.descricao)), `${k} não deve ter resto`).toBe(false);
+      expect(Math.abs(soma(c[k].linhas) - Number(String(c[k][k]).replace(/[^\d,-]/g, '').replace(',', '.')))).toBeLessThan(0.01);
+    }
+    expect(c.livre_da_casa.linhas.map((x: any) => x.descricao).join('|')).toMatch(/Aluguel.*Mercado.*Nubank nov/);
+    expect(c.seu_saldo.linhas.map((x: any) => x.descricao).join('|')).toMatch(/Uber/);
   });
 });
 
