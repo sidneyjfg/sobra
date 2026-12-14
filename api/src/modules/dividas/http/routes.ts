@@ -10,16 +10,17 @@ const fmt = (d: any) => ({ ...d, total: n(d.total), saldo: n(d.saldo) });
 export const dividasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
   // Dívidas por pessoa (quem te deve ou a quem você deve: terceiros cadastrados em /people).
   app.get('/debts', async () => (await db.query(
-    `select d.id, p.id as "pessoaId", p.nome as pessoa, d.forma, d.total, d.saldo, d.descricao, d.parcelas, d.dono, d.origem, d.vence
+    `select d.id, p.id as "pessoaId", p.nome as pessoa, d.forma, d.total, d.saldo, d.descricao, d.parcelas, d.dono, d.origem, d.vence, d.card_id as "cardId"
      from debts d join people p on p.id = d.person_id where d.deleted_at is null order by p.nome, d.created_at`)).rows.map(fmt));
   app.post('/debts', async (req, rep) => {
     const b = z.object({ pessoaId: uuid, forma: z.enum(['cartao', 'pix']), total: centavos, descricao: z.string().max(100).optional(), parcelas: z.number().int().min(1).max(120).optional(),
-      dono: z.enum(['eu', 'ela']).default('eu'), origem: competencia.optional(), vence: competencia.optional() }).parse(req.body);
+      dono: z.enum(['eu', 'ela']).default('eu'), origem: competencia.optional(), vence: competencia.optional(), cardId: uuid.optional() }).parse(req.body);
+    if (b.cardId && !(await db.query(`select 1 from cards where id = $1 and deleted_at is null`, [b.cardId])).rows.length) throw naoEncontrado('Cartão');
     const p = await db.query(`select 1 from people where id = $1 and deleted_at is null`, [b.pessoaId]);
     if (!p.rows.length) throw naoEncontrado('Pessoa');
     return rep.code(201).send((await db.query(
-      `insert into debts (person_id, forma, total, saldo, descricao, parcelas, dono, origem, vence) values ($1,$2,$3,$3,$4,$5,$6,$7,$8) returning id`,
-      [b.pessoaId, b.forma, b.total, b.descricao ?? null, b.parcelas ?? null, b.dono, b.origem ?? null, b.vence ?? null])).rows[0]);
+      `insert into debts (person_id, forma, total, saldo, descricao, parcelas, dono, origem, vence, card_id) values ($1,$2,$3,$3,$4,$5,$6,$7,$8,$9) returning id`,
+      [b.pessoaId, b.forma, b.total, b.descricao ?? null, b.parcelas ?? null, b.dono, b.origem ?? null, b.vence ?? null, b.cardId ?? null])).rows[0]);
   });
   // Edita a dívida (inclusive paga): valor, forma, descrição, quem paga e meses. O saldo é recalculado pelos pagamentos que existem.
   app.patch('/debts/:id', async (req) => {
@@ -27,7 +28,9 @@ export const dividasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
     const b = z.object({
       dono: z.enum(['eu', 'ela']).optional(), origem: competencia.nullable().optional(), vence: competencia.nullable().optional(),
       descricao: z.string().max(100).nullable().optional(), total: centavos.optional(), forma: z.enum(['cartao', 'pix']).optional(),
+      cardId: uuid.nullable().optional(),
     }).parse(req.body);
+    if (b.cardId && !(await db.query(`select 1 from cards where id = $1 and deleted_at is null`, [b.cardId])).rows.length) throw naoEncontrado('Cartão');
     await db.tx(async (t) => {
       const d = await t.query<any>(`select total from debts where id = $1 and deleted_at is null for update`, [id]);
       if (!d.rows.length) throw naoEncontrado('Dívida');
@@ -37,9 +40,10 @@ export const dividasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
       await t.query(
         `update debts set dono = coalesce($2::text, dono), origem = case when $3::boolean then $4::text::competencia else origem end,
            vence = case when $5::boolean then $6::text::competencia else vence end, descricao = case when $7::boolean then $8::text else descricao end,
-           forma = coalesce($9::text, forma), total = $10::bigint, saldo = $10::bigint - $11::bigint where id = $1`,
+           forma = coalesce($9::text, forma), total = $10::bigint, saldo = $10::bigint - $11::bigint,
+           card_id = case when $12::boolean then $13::uuid else card_id end where id = $1`,
         [id, b.dono ?? null, b.origem !== undefined, b.origem ?? null, b.vence !== undefined, b.vence ?? null,
-          b.descricao !== undefined, b.descricao ?? null, b.forma ?? null, total, pago]);
+          b.descricao !== undefined, b.descricao ?? null, b.forma ?? null, total, pago, b.cardId !== undefined, b.cardId ?? null]);
     });
     return { id };
   });

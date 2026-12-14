@@ -192,11 +192,25 @@ CREATE TABLE installments (
 CREATE INDEX installments_competencia ON installments (competencia);
 
 -- ---------- compras / gastos
+-- ---------- cartões (nossos e dos pais): limite e quanto cada um pesa
+CREATE TABLE cards (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome        TEXT NOT NULL,
+  titular     TEXT NOT NULL DEFAULT 'eu' CHECK (titular IN ('eu','ela','outro')),
+  quem        TEXT,                                           -- titular "outro": de quem é (ex.: Mãe dela)
+  limite      centavos CHECK (limite IS NULL OR limite > 0),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at  TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX cards_nome ON cards (lower(nome)) WHERE deleted_at IS NULL;
+
 CREATE TABLE transactions (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   valor            centavos NOT NULL CHECK (valor > 0),
   estabelecimento  TEXT NOT NULL,
   category_id      UUID REFERENCES categories(id),
+  card_id          UUID REFERENCES cards(id),
   dono             TEXT NOT NULL DEFAULT 'casa' CHECK (dono IN ('casa','eu','ela')),
   data             DATE NOT NULL,                  -- dia da compra
   vencimento       DATE,                           -- cartão: dia em que cai a fatura
@@ -243,6 +257,7 @@ CREATE TABLE debts (
   dono        TEXT NOT NULL DEFAULT 'eu' CHECK (dono IN ('eu','ela')),  -- quem paga
   origem      competencia,                                               -- de qual mês é a dívida
   vence       competencia,                                               -- mês em que ela cai
+  card_id     UUID REFERENCES cards(id),                                 -- cartão em que a dívida está
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at  TIMESTAMPTZ,

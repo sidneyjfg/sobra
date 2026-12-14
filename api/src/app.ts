@@ -16,6 +16,7 @@ import { contasRoutes } from './modules/contas/http/routes';
 import { parceladosRoutes } from './modules/parcelados/http/routes';
 import { poteRoutes } from './modules/pote/http/routes';
 import { categoriasRoutes } from './modules/categorias/http/routes';
+import { cartoesRoutes } from './modules/cartoes/http/routes';
 import { metasRoutes } from './modules/metas/http/routes';
 import { valesRoutes } from './modules/vales/http/routes';
 import { dividasRoutes } from './modules/dividas/http/routes';
@@ -90,6 +91,7 @@ export async function buildApp(d: Deps) {
     await priv.register(parceladosRoutes(d.db));
     await priv.register(poteRoutes(d.db));
     await priv.register(categoriasRoutes(d.db));
+    await priv.register(cartoesRoutes(d.db));
     await priv.register(metasRoutes(d.db));
     await priv.register(valesRoutes(d.db));
     await priv.register(dividasRoutes(d.db));

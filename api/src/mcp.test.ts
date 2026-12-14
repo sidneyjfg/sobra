@@ -37,7 +37,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_cartoes', 'sobra_criar_cartao', 'sobra_alocar_cartao', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -111,6 +111,36 @@ describe('relatórios do MCP', () => {
     const g = await chamar('sobra_cofrinhos');
     expect(g.cofrinhos[0]).toMatchObject({ nome: 'Viagem', prazo: '2099-12' });
     expect(g.cofrinhos[0].guardar_por_mes).toMatch(/R\$/);
+  });
+});
+
+describe('cartões pelo MCP', () => {
+  it('cria, lança no cartão e mostra a fatura e o limite', async () => {
+    const { rpc, db } = await montar(TOKEN);
+    const chamar = async (name: string, args: unknown = {}) => (await rpc('tools/call', { name, arguments: args })).json().result;
+    const txt = (r: any) => JSON.parse(r.content[0].text);
+    expect(txt(await chamar('sobra_criar_cartao', { nome: 'Nubank dela', titular: 'ela', limite_reais: 5000 })).criado).toBe(true);
+    expect(txt(await chamar('sobra_criar_cartao', { nome: 'nubank dela', limite_reais: 6000 })).criado).toBe(false);
+    expect(Number((await db.query<any>(`select limite from cards`)).rows[0].limite)).toBe(600000);
+    const mes = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
+    const ok = await chamar('sobra_lancar_gastos', { confirmar: true, itens: [{ valor_reais: 400, descricao: 'Roupa', dono: 'ela', data: `${mes}-02`, vencimento: `${mes}-10`, cartao: 'NUBANK DELA' }] });
+    expect(txt(ok).gravado).toBe(true);
+    const c = txt(await chamar('sobra_cartoes', { mes }));
+    expect(c.cartoes[0]).toMatchObject({ nome: 'Nubank dela', de_quem: 'dela', parte_do_total_pct: 100 });
+    expect(c.cartoes[0].fatura_do_mes).toMatch(/400,00/);
+    expect(c.cartoes[0].limite_disponivel).toMatch(/5\.600,00/);
+    // aloca gasto existente (sem cartão) por busca
+    await db.query(`insert into transactions (valor, estabelecimento, dono, data, vencimento, competencia, origem, status, dedup_hash) values (2500,'Uber viagem','eu',$1,$1,$2,'manual','confirmada','h-uber')`, [`${mes}-04`, mes]);
+    const prev = txt(await chamar('sobra_alocar_cartao', { cartao: 'Nubank dela', mes, busca: 'uber' }));
+    expect(prev).toMatchObject({ gravado: false, quantidade: 1 });
+    expect((await db.query<any>(`select card_id from transactions where estabelecimento = 'Uber viagem'`)).rows[0].card_id).toBeNull();
+    expect(txt(await chamar('sobra_alocar_cartao', { cartao: 'Nubank dela', mes, busca: 'uber', confirmar: true })).gravado).toBe(true);
+    expect((await db.query<any>(`select card_id from transactions where estabelecimento = 'Uber viagem'`)).rows[0].card_id).not.toBeNull();
+    expect(txt(await chamar('sobra_alocar_cartao', { cartao: 'Nubank dela', mes, busca: 'uber' })).quantidade).toBe(0);
+    expect((await chamar('sobra_alocar_cartao', { cartao: 'Fantasma', mes })).isError).toBe(true);
+    const ruim = await chamar('sobra_lancar_gastos', { confirmar: true, itens: [{ valor_reais: 5, descricao: 'X', cartao: 'Fantasma' }] });
+    expect(ruim.isError).toBe(true);
+    expect((await db.query<any>(`select count(*)::int n from transactions`)).rows[0].n).toBe(2);
   });
 });
 

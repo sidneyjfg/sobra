@@ -11,6 +11,7 @@ import { disponivelDoMes, simularCompra } from '../domain/simular';
 import { compararCategorias, projetarMes, variacaoPct } from '../domain/relatorios';
 import { planoCofrinho, simularMeta } from '../../metas/domain/cofrinho';
 import { carregarParcelados } from '../../parcelados/http/repo';
+import { cartoesDoMes } from '../../cartoes/http/routes';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -25,6 +26,7 @@ const item = z.object({
   data: dataSchema.optional(),
   vencimento: dataSchema.optional(),
   categoria: z.string().min(1).max(40).optional(),
+  cartao: z.string().min(1).max(40).optional(),
 });
 const lancarArgs = z.object({ itens: z.array(item).min(1).max(100), confirmar: z.boolean().default(false) });
 
@@ -155,8 +157,44 @@ const FERRAMENTAS = [
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
   {
+    name: 'sobra_cartoes',
+    description: 'Cartões cadastrados (nossos e dos pais): limite, quanto está usado, quanto sobra de limite, a fatura do mês e a parte de cada cartão no total. Também mostra quanto de cartão ainda está sem cartão definido.',
+    inputSchema: { type: 'object', properties: { mes: { type: 'string', description: 'AAAA-MM da fatura. Padrão: mês atual.' } } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sobra_criar_cartao',
+    description: 'Cadastra um cartão. titular: eu, ela ou outro (cartão de um parente; use "quem" para dizer de quem, ex.: Mãe dela). Limite opcional. Se já existir um com o mesmo nome, só atualiza o limite quando informado.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nome: { type: 'string', description: 'Ex.: Nubank da Ana.' },
+        titular: { type: 'string', enum: ['eu', 'ela', 'outro'] },
+        quem: { type: 'string', description: 'Só para titular "outro": de quem é o cartão.' },
+        limite_reais: { type: 'number', description: 'Limite do cartão em reais (opcional).' },
+      },
+      required: ['nome'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
+  {
+    name: 'sobra_alocar_cartao',
+    description: 'Põe gastos e dívidas de cartão que JÁ existem em um cartão cadastrado (ou tira, com cartao vazio). Filtra pelo mês (fatura) e, opcionalmente, por um trecho da descrição; por padrão só pega os que estão sem cartão. Primeiro chame com confirmar=false para mostrar o que será alterado; só use confirmar=true depois de o usuário aprovar.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cartao: { type: 'string', description: 'Nome do cartão cadastrado. Vazio ou ausente = tirar do cartão.' },
+        mes: { type: 'string', description: 'AAAA-MM da fatura. Padrão: mês atual.' },
+        busca: { type: 'string', description: 'Trecho da descrição (ex.: Uber). Sem isso, pega todos do mês.' },
+        incluir_ja_alocados: { type: 'boolean', description: 'Também mexe nos que já têm cartão. Padrão: false.' },
+        confirmar: { type: 'boolean', description: 'false (padrão) só mostra; true grava.' },
+      },
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
+  {
     name: 'sobra_lancar_gastos',
-    description: 'Lança vários gastos de uma vez. Sempre chame primeiro com confirmar=false para mostrar a prévia ao usuário; só chame de novo com confirmar=true depois que ele aprovar a lista. Cada item: valor_reais, descricao, dono (casa/eu/ela), data (AAAA-MM-DD, padrão hoje) e vencimento (só cartão que cai em outro mês) e categoria (nome de uma categoria que já existe; crie antes com sobra_criar_categoria).',
+    description: 'Lança vários gastos de uma vez. Sempre chame primeiro com confirmar=false para mostrar a prévia ao usuário; só chame de novo com confirmar=true depois que ele aprovar a lista. Cada item: valor_reais, descricao, dono (casa/eu/ela), data (AAAA-MM-DD, padrão hoje) e vencimento (só cartão que cai em outro mês) categoria (nome de uma categoria que já existe; crie antes com sobra_criar_categoria) e cartao (nome de um cartão cadastrado; use junto com vencimento quando a fatura cai em outro mês).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -167,7 +205,7 @@ const FERRAMENTAS = [
             properties: {
               valor_reais: { type: 'number' }, descricao: { type: 'string' },
               dono: { type: 'string', enum: ['casa', 'eu', 'ela'] },
-              data: { type: 'string' }, vencimento: { type: 'string' }, categoria: { type: 'string' },
+              data: { type: 'string' }, vencimento: { type: 'string' }, categoria: { type: 'string' }, cartao: { type: 'string' },
             },
             required: ['valor_reais', 'descricao'],
           },
@@ -462,8 +500,70 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
     await auditar(db, 'mcp_criou_meta', { detalhe: { nome: a.nome } });
     return JSON.stringify({ criada: true, meta: resumo });
   }
+  if (nome === 'sobra_cartoes') {
+    const { mes = hoje().slice(0, 7) } = mesOpc.parse(args ?? {});
+    const r = await cartoesDoMes(db, mes);
+    const titular = (c: any) => (c.titular === 'eu' ? 'seu' : c.titular === 'ela' ? 'dela' : c.quem ?? 'de outra pessoa');
+    return JSON.stringify({
+      mes, total_das_faturas: reais(r.totalFaturas), compras_no_cartao_sem_cartao_definido: reais(r.semCartaoDefinido),
+      cartoes: r.cartoes.map((c) => ({
+        nome: c.nome, de_quem: titular(c), fatura_do_mes: reais(c.fatura), parte_do_total_pct: c.participacaoPct,
+        limite: c.limite === null ? 'sem limite' : reais(c.limite), limite_usado: reais(c.usado),
+        ...(c.disponivel === null ? {} : { limite_disponivel: reais(c.disponivel), usou_do_limite_pct: c.usoPct }),
+      })),
+      observacao: 'Limite usado = compras de agora em diante + dívidas ainda não pagas no cartão (aproximação: o app não sabe quando a fatura é paga).',
+    });
+  }
+  if (nome === 'sobra_alocar_cartao') {
+    const a = z.object({
+      cartao: z.string().trim().max(40).optional(), mes: competenciaSchema.optional(), busca: z.string().trim().max(60).optional(),
+      incluir_ja_alocados: z.boolean().default(false), confirmar: z.boolean().default(false),
+    }).parse(args ?? {});
+    const mes = a.mes ?? hoje().slice(0, 7);
+    let alvo: { id: string; nome: string } | null = null;
+    if (a.cartao) {
+      const c = await db.query<any>(`select id, nome from cards where lower(nome) = lower($1) and deleted_at is null`, [a.cartao]);
+      if (!c.rows.length) throw Object.assign(new Error(`Cartão inexistente: ${a.cartao}. Crie antes com sobra_criar_cartao.`), { issues: [{ path: ['cartao'], message: 'não existe' }] });
+      alvo = c.rows[0];
+    }
+    const like = a.busca ? `%${a.busca.replace(/[%_\\]/g, '\\$&')}%` : '%';
+    const filtroCartao = a.incluir_ja_alocados ? '' : 'and card_id is null';
+    const gs = await db.query<any>(
+      `select id, estabelecimento as descricao, valor, dono from transactions
+       where deleted_at is null and status = 'confirmada' and competencia = $1 and estabelecimento ilike $2 ${filtroCartao} order by data`, [mes, like]);
+    const ds = await db.query<any>(
+      `select id, coalesce(descricao, 'Dívida') as descricao, saldo as valor, dono from debts
+       where deleted_at is null and forma = 'cartao' and coalesce(vence, origem) = $1 and coalesce(descricao, 'Dívida') ilike $2 ${filtroCartao} order by created_at`, [mes, like]);
+    const itens = [...gs.rows.map((r) => ({ tipo: 'gasto', ...r })), ...ds.rows.map((r) => ({ tipo: 'divida', ...r }))];
+    if (a.confirmar && itens.length) {
+      await db.query(`update transactions set card_id = $1 where id = any($2::uuid[])`, [alvo?.id ?? null, gs.rows.map((r) => r.id)]);
+      await db.query(`update debts set card_id = $1 where id = any($2::uuid[])`, [alvo?.id ?? null, ds.rows.map((r) => r.id)]);
+      await auditar(db, 'mcp_alocou_cartao', { detalhe: { cartao: alvo?.nome ?? null, mes, qtde: itens.length } });
+    }
+    return JSON.stringify({
+      gravado: a.confirmar && itens.length > 0, cartao: alvo?.nome ?? 'nenhum (tirar do cartão)', mes,
+      quantidade: itens.length, total: reais(itens.reduce((t, i) => t + Number(i.valor), 0)),
+      itens: itens.map((i) => ({ tipo: i.tipo, descricao: i.descricao, valor: reais(Number(i.valor)), dono: i.dono })),
+      ...(a.confirmar ? {} : { proximo_passo: itens.length ? 'Mostre ao usuário e, se ele aprovar, chame de novo com confirmar=true.' : 'Nada encontrado com esse filtro.' }),
+    });
+  }
+  if (nome === 'sobra_criar_cartao') {
+    const a = z.object({ nome: z.string().trim().min(1).max(40), titular: z.enum(['eu', 'ela', 'outro']).default('eu'), quem: z.string().trim().max(40).optional(), limite_reais: z.number().positive().max(10_000_000).optional() }).parse(args ?? {});
+    const limite = a.limite_reais === undefined ? null : paraCentavos(a.limite_reais);
+    const ja = await db.query<any>(`select id, nome from cards where lower(nome) = lower($1) and deleted_at is null`, [a.nome]);
+    if (ja.rows.length) {
+      if (limite !== null) await db.query(`update cards set limite = $2 where id = $1`, [ja.rows[0].id, limite]);
+      return JSON.stringify({ criado: false, nome: ja.rows[0].nome, mensagem: limite !== null ? 'Já existia; limite atualizado.' : 'Já existia; nada mudou.' });
+    }
+    await db.query(`insert into cards (nome, titular, quem, limite) values ($1,$2,$3,$4)`, [a.nome, a.titular, a.titular === 'outro' ? a.quem ?? null : null, limite]);
+    await auditar(db, 'mcp_criou_cartao', { detalhe: { nome: a.nome } });
+    return JSON.stringify({ criado: true, nome: a.nome, titular: a.titular, limite: limite === null ? 'sem limite' : reais(limite) });
+  }
   if (nome === 'sobra_lancar_gastos') {
     const a = lancarArgs.parse(args);
+    const cartoes = new Map((await db.query<any>(`select id, nome from cards where deleted_at is null`)).rows.map((c) => [String(c.nome).toLowerCase(), c.id as string]));
+    const semCartao = [...new Set(a.itens.map((i) => i.cartao).filter((c): c is string => !!c && !cartoes.has(c.toLowerCase())))];
+    if (a.confirmar && semCartao.length) throw Object.assign(new Error(`Cartão inexistente: ${semCartao.join(', ')}. Crie antes com sobra_criar_cartao e nada foi lançado.`), { issues: [{ path: ['cartao'], message: `não existe: ${semCartao.join(', ')}` }] });
     const cats = new Map((await db.query<any>(`select id, nome from categories where deleted_at is null`)).rows.map((c) => [String(c.nome).toLowerCase(), c.id as string]));
     const semCategoria = [...new Set(a.itens.map((i) => i.categoria).filter((c): c is string => !!c && !cats.has(c.toLowerCase())))];
     if (a.confirmar && semCategoria.length) throw Object.assign(new Error(`Categoria inexistente: ${semCategoria.join(', ')}. Crie antes com sobra_criar_categoria e nada foi lançado.`), { issues: [{ path: ['categoria'], message: `não existe: ${semCategoria.join(', ')}` }] });
@@ -473,7 +573,7 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
       const dia = i.data ?? hoje();
       const comp = (i.vencimento ?? dia).slice(0, 7);
       const hash = createHash('sha1').update(`${valor}|${i.descricao.trim().toLowerCase()}|${dia}`).digest('hex');
-      return { valor, descricao: i.descricao.trim(), dono: i.dono, data: dia, vencimento: i.vencimento ?? null, competencia: comp, hash, categoria: i.categoria ?? null, categoriaId: i.categoria ? cats.get(i.categoria.toLowerCase()) ?? null : null };
+      return { valor, descricao: i.descricao.trim(), dono: i.dono, data: dia, vencimento: i.vencimento ?? null, competencia: comp, hash, cartao: i.cartao ?? null, cardId: i.cartao ? cartoes.get(i.cartao.toLowerCase()) ?? null : null, categoria: i.categoria ?? null, categoriaId: i.categoria ? cats.get(i.categoria.toLowerCase()) ?? null : null };
     });
     const duplicadas = new Set<string>();
     for (const l of linhas) {
@@ -483,6 +583,7 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
     const resumo = linhas.map((l) => ({
       descricao: l.descricao, valor: reais(l.valor), dono: l.dono, data: l.data, pesa_no_mes: l.competencia,
       ...(l.categoria ? { categoria: l.categoria } : {}),
+      ...(l.cartao ? { cartao: l.cartao, ...(l.cardId ? {} : { cartao_inexistente: 'crie antes com sobra_criar_cartao' }) } : {}),
       ...(duplicadas.has(l.hash) ? { atencao: 'parece já lançado (mesmo valor, nome e dia)' } : {}),
       ...(l.categoria && !l.categoriaId ? { categoria_inexistente: 'crie antes com sobra_criar_categoria' } : {}),
     }));
@@ -490,9 +591,9 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
     await db.tx(async (t) => {
       for (const l of linhas) {
         await t.query(
-          `insert into transactions (valor, estabelecimento, dono, data, vencimento, competencia, origem, status, dedup_hash, category_id)
-           values ($1,$2,$3,$4,$5,$6,'manual','confirmada',$7,$8)`,
-          [l.valor, l.descricao, l.dono, l.data, l.vencimento, l.competencia, l.hash, l.categoriaId]);
+          `insert into transactions (valor, estabelecimento, dono, data, vencimento, competencia, origem, status, dedup_hash, category_id, card_id)
+           values ($1,$2,$3,$4,$5,$6,'manual','confirmada',$7,$8,$9)`,
+          [l.valor, l.descricao, l.dono, l.data, l.vencimento, l.competencia, l.hash, l.categoriaId, l.cardId]);
       }
     });
     await auditar(db, 'mcp_lancou_gastos', { detalhe: { quantidade: linhas.length } });
