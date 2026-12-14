@@ -54,7 +54,7 @@ export const cartoesRoutes = (db: Db): FastifyPluginAsync => async (app) => {
 
   app.patch('/cards/:id', async (req) => {
     const { id } = idParams.parse(req.params);
-    const b = corpo.partial().parse(req.body);
+    const b = corpo.partial().extend({ titular: z.enum(['eu', 'ela', 'outro']).optional() }).parse(req.body);
     const r = await db.query(
       `update cards set nome = coalesce($2,nome), titular = coalesce($3,titular),
          quem = case when $4::boolean then $5 else quem end, limite = case when $6::boolean then $7 else limite end

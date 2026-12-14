@@ -37,7 +37,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_cartoes', 'sobra_criar_cartao', 'sobra_alocar_cartao', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_cartoes', 'sobra_criar_cartao', 'sobra_editar_cartao', 'sobra_alocar_cartao', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -129,6 +129,10 @@ describe('cartões pelo MCP', () => {
     expect(c.cartoes[0]).toMatchObject({ nome: 'Nubank dela', de_quem: 'dela', parte_do_total_pct: 100 });
     expect(c.cartoes[0].fatura_do_mes).toMatch(/400,00/);
     expect(c.cartoes[0].limite_disponivel).toMatch(/5\.600,00/);
+    expect(txt(await chamar('sobra_editar_cartao', { cartao: 'nubank dela', titular: 'outro', quem: 'Mãe dela' }))).toMatchObject({ editado: true, titular: 'outro', quem: 'Mãe dela' });
+    expect((await db.query<any>(`select titular, quem from cards`)).rows[0]).toMatchObject({ titular: 'outro', quem: 'Mãe dela' });
+    await chamar('sobra_editar_cartao', { cartao: 'Nubank dela', titular: 'ela' });
+    expect((await db.query<any>(`select titular, quem from cards`)).rows[0]).toMatchObject({ titular: 'ela', quem: null });
     // aloca gasto existente (sem cartão) por busca
     await db.query(`insert into transactions (valor, estabelecimento, dono, data, vencimento, competencia, origem, status, dedup_hash) values (2500,'Uber viagem','eu',$1,$1,$2,'manual','confirmada','h-uber')`, [`${mes}-04`, mes]);
     const prev = txt(await chamar('sobra_alocar_cartao', { cartao: 'Nubank dela', mes, busca: 'uber' }));

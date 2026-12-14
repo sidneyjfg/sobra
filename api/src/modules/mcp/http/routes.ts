@@ -178,6 +178,22 @@ const FERRAMENTAS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   },
   {
+    name: 'sobra_editar_cartao',
+    description: 'Edita um cartão existente: renomear, trocar o dono (titular: eu, ela ou outro), dizer de quem é quando for "outro" (quem) ou mudar o limite. Só muda o que for informado. Use para corrigir quem é o dono do cartão.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cartao: { type: 'string', description: 'Nome atual do cartão.' },
+        novo_nome: { type: 'string' },
+        titular: { type: 'string', enum: ['eu', 'ela', 'outro'] },
+        quem: { type: 'string', description: 'De quem é, quando titular = outro (ex.: Mãe dela).' },
+        limite_reais: { type: 'number', description: 'Novo limite em reais. 0 remove o limite.' },
+      },
+      required: ['cartao'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
+  {
     name: 'sobra_alocar_cartao',
     description: 'Põe gastos e dívidas de cartão que JÁ existem em um cartão cadastrado (ou tira, com cartao vazio). Filtra pelo mês (fatura) e, opcionalmente, por um trecho da descrição; por padrão só pega os que estão sem cartão. Primeiro chame com confirmar=false para mostrar o que será alterado; só use confirmar=true depois de o usuário aprovar.',
     inputSchema: {
@@ -513,6 +529,19 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
       })),
       observacao: 'Limite usado = compras de agora em diante + dívidas ainda não pagas no cartão (aproximação: o app não sabe quando a fatura é paga).',
     });
+  }
+  if (nome === 'sobra_editar_cartao') {
+    const a = z.object({ cartao: z.string().trim().min(1), novo_nome: z.string().trim().min(1).max(40).optional(), titular: z.enum(['eu', 'ela', 'outro']).optional(), quem: z.string().trim().max(40).optional(), limite_reais: z.number().min(0).max(10_000_000).optional() }).parse(args ?? {});
+    const c = await db.query<any>(`select id, nome, titular, quem from cards where lower(nome) = lower($1) and deleted_at is null`, [a.cartao]);
+    if (!c.rows.length) throw Object.assign(new Error(`Cartão inexistente: ${a.cartao}.`), { issues: [{ path: ['cartao'], message: 'não existe' }] });
+    const atual = c.rows[0];
+    const titular = a.titular ?? atual.titular;
+    const quem = titular === 'outro' ? (a.quem ?? atual.quem ?? null) : null;
+    await db.query(
+      `update cards set nome = $2, titular = $3, quem = $4, limite = case when $5::boolean then $6 else limite end where id = $1`,
+      [atual.id, a.novo_nome ?? atual.nome, titular, quem, a.limite_reais !== undefined, a.limite_reais ? paraCentavos(a.limite_reais) : null]);
+    await auditar(db, 'mcp_editou_cartao', { detalhe: { nome: atual.nome } });
+    return JSON.stringify({ editado: true, nome: a.novo_nome ?? atual.nome, titular, quem });
   }
   if (nome === 'sobra_alocar_cartao') {
     const a = z.object({
