@@ -59,6 +59,9 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
     val compras = carregador(mes to recarga) { c.api.transacoes(mes) }
     val contas = carregador(mes to recarga) { c.api.contas(mes) }
     val vales = carregador(recarga) { c.api.vales() }
+    val entradasMes = carregador(mes to recarga) { c.api.entradas(mes) }
+    val entradasAnt = carregador(mes to recarga) { c.api.entradas(br.com.sobra.core.Competencia.anterior(mes)) }
+    var entradasAberto by remember { mutableStateOf(false) }
     val dividas = carregador(recarga) { c.api.dividas() }
     val metas = carregador(recarga) { c.api.metas() }
     val exec = rememberExecutor()
@@ -140,6 +143,25 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
             }
         }
 
+        if (entradasAberto && entradasMes.dados != null && entradasAnt.dados != null) {
+            val e = resumoEntradas(entradasMes.dados.orEmpty(), entradasAnt.dados.orEmpty())
+            val mesAnt = Competencia.nomeDoMes(Competencia.anterior(mes))
+            fun linha(nome: String, v: Long, est: Boolean) = (if (est) "$nome*: ~" else "$nome: ") + Money.format(v) + (if (est) " (como em $mesAnt)" else "")
+            AlertDialog(
+                onDismissRequest = { entradasAberto = false }, containerColor = cores.surface,
+                title = { Text("Entradas de ${Competencia.nomeDoMes(mes)}", color = cores.ink) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(linha("Você", e.eu, e.euEstimado), color = cores.ink)
+                        Text(linha("Ela", e.ela, e.elaEstimado), color = cores.ink)
+                        Text("Total: " + (if (e.estimado) "~" else "") + Money.format(e.total), color = cores.ink, fontWeight = FontWeight.Bold)
+                        if (e.estimado) Text("* Ainda não lançado neste mês: valor provisório, igual ao mês anterior ($mesAnt). Quando você lançar, ele é trocado pelo real.", color = cores.muted, fontSize = 13.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { entradasAberto = false }) { Text("Fechar") } },
+            )
+        }
+
         val atalhos = buildList<Atalho> {
             contas.dados?.let { d ->
                 // Compra no cartão feita em outro mês e que vence neste entra no "A pagar".
@@ -149,7 +171,10 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
                 if (pendente > 0 || pago == 0L) add(Atalho("A pagar", Money.formatInteiro(pendente), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) })
                 else add(Atalho("Pago", Money.formatInteiro(pago), cores.primary) { ir(Destino.IrParaAba(Aba.Contas)) })
             }
-            vales.dados?.let { v -> add(Atalho("Vales", Money.formatInteiro(v.sumOf { it.saldo }), cores.secondary) { ir(Destino.Vales) }) }
+            if (entradasMes.dados != null && entradasAnt.dados != null) {
+                val e = resumoEntradas(entradasMes.dados.orEmpty(), entradasAnt.dados.orEmpty())
+                if (e.total > 0) add(Atalho(if (e.estimado) "Entradas*" else "Entradas", (if (e.estimado) "~" else "") + Money.formatInteiro(e.total), if (e.estimado) cores.muted else cores.primary) { entradasAberto = true })
+            }
             val doMes = contas.dados?.dividas.orEmpty()
             if (doMes.isNotEmpty()) {
                 // dívidas que caem neste mês, somando as suas e as dela
@@ -174,6 +199,21 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
             }
         }
     }
+}
+
+private data class ResumoEntradas(val eu: Long, val ela: Long, val euEstimado: Boolean, val elaEstimado: Boolean) {
+    val total get() = eu + ela
+    val estimado get() = euEstimado || elaEstimado
+}
+
+/** Entradas do mês por pessoa; quem ainda não lançou nada no mês usa o que entrou no mês anterior (estimado). */
+private fun resumoEntradas(mes: List<br.com.sobra.core.net.EntradaDoMes>, ant: List<br.com.sobra.core.net.EntradaDoMes>): ResumoEntradas {
+    fun soma(l: List<br.com.sobra.core.net.EntradaDoMes>, q: String) = l.filter { it.pessoa == q }.sumOf { it.valor }
+    val eu = soma(mes, "eu"); val ela = soma(mes, "ela")
+    return ResumoEntradas(
+        if (eu > 0) eu else soma(ant, "eu"), if (ela > 0) ela else soma(ant, "ela"),
+        eu == 0L && soma(ant, "eu") > 0, ela == 0L && soma(ant, "ela") > 0,
+    )
 }
 
 private data class Atalho(val rotulo: String, val valor: String, val cor: androidx.compose.ui.graphics.Color, val aoTocar: () -> Unit)
