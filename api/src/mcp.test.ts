@@ -37,7 +37,7 @@ describe('MCP', () => {
     const i = (await rpc('initialize', { protocolVersion: '2025-03-26' })).json();
     expect(i.result.serverInfo.name).toBe('sobra');
     const l = (await rpc('tools/list')).json();
-    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_cartoes', 'sobra_criar_cartao', 'sobra_editar_cartao', 'sobra_alocar_cartao', 'sobra_lancar_gastos']);
+    expect(l.result.tools.map((t: any) => t.name)).toEqual(['sobra_saldo', 'sobra_simular_compra', 'sobra_resumo_mes', 'sobra_gastos_por_categoria', 'sobra_comparar_meses', 'sobra_projecao_mes', 'sobra_cofrinhos', 'sobra_listar_gastos', 'sobra_composicao_livre', 'sobra_categorias', 'sobra_criar_categoria', 'sobra_simular_meta', 'sobra_criar_meta', 'sobra_cartoes', 'sobra_criar_cartao', 'sobra_editar_cartao', 'sobra_remover_gasto', 'sobra_alocar_cartao', 'sobra_lancar_gastos']);
   });
   it('lançar: prévia não grava, confirmar grava e o saldo pessoal cai', async () => {
     const { rpc, db } = await montar(TOKEN);
@@ -142,9 +142,15 @@ describe('cartões pelo MCP', () => {
     expect((await db.query<any>(`select card_id from transactions where estabelecimento = 'Uber viagem'`)).rows[0].card_id).not.toBeNull();
     expect(txt(await chamar('sobra_alocar_cartao', { cartao: 'Nubank dela', mes, busca: 'uber' })).quantidade).toBe(0);
     expect((await chamar('sobra_alocar_cartao', { cartao: 'Fantasma', mes })).isError).toBe(true);
+    const ver = txt(await chamar('sobra_remover_gasto', { mes, busca: 'uber', valor_reais: 25 }));
+    expect(ver).toMatchObject({ removido: false, quantidade: 1 });
+    expect(txt(await chamar('sobra_remover_gasto', { mes, busca: 'uber', valor_reais: 99 })).quantidade).toBe(0);
+    expect((await chamar('sobra_remover_gasto', { mes })).isError).toBe(true);
+    expect(txt(await chamar('sobra_remover_gasto', { mes, busca: 'uber', confirmar: true })).removido).toBe(true);
+    expect((await db.query<any>(`select count(*)::int n from transactions where deleted_at is null`)).rows[0].n).toBe(1);
     const ruim = await chamar('sobra_lancar_gastos', { confirmar: true, itens: [{ valor_reais: 5, descricao: 'X', cartao: 'Fantasma' }] });
     expect(ruim.isError).toBe(true);
-    expect((await db.query<any>(`select count(*)::int n from transactions`)).rows[0].n).toBe(2);
+    expect((await db.query<any>(`select count(*)::int n from transactions where deleted_at is null`)).rows[0].n).toBe(1);
   });
 });
 

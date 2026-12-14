@@ -194,6 +194,20 @@ const FERRAMENTAS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   },
   {
+    name: 'sobra_remover_gasto',
+    description: 'Remove gastos lançados (apaga da lista; não é permanente no banco, mas some dos cálculos). Filtra por mês, trecho da descrição e/ou valor exato. Sempre chame primeiro com confirmar=false, mostre ao usuário o que será removido e só use confirmar=true depois que ele aprovar.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mes: { type: 'string', description: 'AAAA-MM (competência do gasto). Padrão: mês atual.' },
+        busca: { type: 'string', description: 'Trecho da descrição (ex.: Uber).' },
+        valor_reais: { type: 'number', description: 'Valor exato do gasto, para não pegar outros parecidos.' },
+        confirmar: { type: 'boolean', description: 'false (padrão) só mostra; true remove.' },
+      },
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  },
+  {
     name: 'sobra_alocar_cartao',
     description: 'Põe gastos e dívidas de cartão que JÁ existem em um cartão cadastrado (ou tira, com cartao vazio). Filtra pelo mês (fatura) e, opcionalmente, por um trecho da descrição; por padrão só pega os que estão sem cartão. Primeiro chame com confirmar=false para mostrar o que será alterado; só use confirmar=true depois de o usuário aprovar.',
     inputSchema: {
@@ -542,6 +556,25 @@ async function executar(db: Db, nome: string, args: unknown): Promise<string> {
       [atual.id, a.novo_nome ?? atual.nome, titular, quem, a.limite_reais !== undefined, a.limite_reais ? paraCentavos(a.limite_reais) : null]);
     await auditar(db, 'mcp_editou_cartao', { detalhe: { nome: atual.nome } });
     return JSON.stringify({ editado: true, nome: a.novo_nome ?? atual.nome, titular, quem });
+  }
+  if (nome === 'sobra_remover_gasto') {
+    const a = z.object({ mes: competenciaSchema.optional(), busca: z.string().trim().max(60).optional(), valor_reais: z.number().positive().optional(), confirmar: z.boolean().default(false) }).parse(args ?? {});
+    if (!a.busca && a.valor_reais === undefined) throw Object.assign(new Error('Informe busca ou valor_reais para saber qual gasto remover.'), { issues: [{ path: ['busca'], message: 'obrigatório' }] });
+    const mes = a.mes ?? hoje().slice(0, 7);
+    const like = a.busca ? `%${a.busca.replace(/[%_\\]/g, '\\$&')}%` : '%';
+    const v = a.valor_reais === undefined ? null : paraCentavos(a.valor_reais);
+    const r = await db.query<any>(
+      `select id, estabelecimento as descricao, valor, dono, data from transactions
+       where deleted_at is null and competencia = $1 and estabelecimento ilike $2 and ($3::bigint is null or valor = $3::bigint) order by data`, [mes, like, v]);
+    if (a.confirmar && r.rows.length) {
+      await db.query(`update transactions set deleted_at = now() where id = any($1::uuid[])`, [r.rows.map((x) => x.id)]);
+      await auditar(db, 'mcp_removeu_gasto', { detalhe: { mes, qtde: r.rows.length } });
+    }
+    return JSON.stringify({
+      removido: a.confirmar && r.rows.length > 0, mes, quantidade: r.rows.length, total: reais(r.rows.reduce((t, x) => t + Number(x.valor), 0)),
+      itens: r.rows.map((x) => ({ descricao: x.descricao, valor: reais(Number(x.valor)), dono: x.dono, data: x.data })),
+      ...(a.confirmar ? {} : { proximo_passo: r.rows.length ? 'Mostre ao usuário e, se ele aprovar, chame de novo com confirmar=true.' : 'Nada encontrado com esse filtro.' }),
+    });
   }
   if (nome === 'sobra_alocar_cartao') {
     const a = z.object({
