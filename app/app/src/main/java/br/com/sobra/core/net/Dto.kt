@@ -94,6 +94,11 @@ import kotlinx.serialization.Serializable
     val id: String, val nome: String, val limiteMensal: Long? = null, val gasto: Long = 0,
     val nivel: String = "ok", val alerta80: Boolean = true, val alerta100: Boolean = true,
 )
+@Serializable data class CartaoMes(
+    val id: String, val nome: String, val titular: String = "eu", val quem: String? = null, val limite: Long? = null,
+    val fatura: Long = 0, val usado: Long = 0, val disponivel: Long? = null, val usoPct: Int? = null, val participacaoPct: Int = 0,
+)
+@Serializable data class CartoesDoMes(val cartoes: List<CartaoMes> = emptyList(), val totalFaturas: Long = 0, val semCartaoDefinido: Long = 0)
 @Serializable data class Transacao(
     val id: String, val valor: Long, val estabelecimento: String, val categoriaId: String? = null,
     val dono: String = "casa", val data: String = "", val vencimento: String? = null,

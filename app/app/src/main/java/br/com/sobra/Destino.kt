@@ -11,6 +11,7 @@ sealed interface Destino {
     data object Metas : Destino
     data object Vales : Destino
     data object Limites : Destino
+    data object Cartoes : Destino
     data object Recebimentos : Destino
     data object Extrato : Destino
     data object Notificacoes : Destino

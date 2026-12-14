@@ -55,6 +55,7 @@ object DemoServidor {
     }
     private val agendas = mutableListOf<Ocorrencia>()
     private val categorias = mutableListOf<Categoria>()
+    private val cartoesDemo = mutableListOf<CartaoMes>()
     private var tema = "sistema"
     private var semeado = false
 
@@ -121,6 +122,9 @@ object DemoServidor {
         metas += comPlano(Meta(id(), "Viagem de fim de ano", 500000, 150000, 350000, prazo = Competencia.atual().let { java.time.YearMonth.parse(it).plusMonths(5).toString() }))
         agendas += Ocorrencia(id(), id(), eu.id, "Salário Rafa", "income", 5)
         agendas += Ocorrencia(id(), id(), ela.id, "Salário Bia", "income", 7)
+        cartoesDemo += CartaoMes(id(), "Nubank dela", "ela", null, 500000, 180000, 180000)
+        cartoesDemo += CartaoMes(id(), "Inter", "eu", null, 300000, 90000, 90000)
+        cartoesDemo += CartaoMes(id(), "Cartão da mãe", "outro", "Mãe dela", null, 40000, 40000)
         categorias += Categoria(id(), "Mercado", 120000, 38000)
         categorias += Categoria(id(), "Lazer", 40000, 14000)
     }
@@ -209,6 +213,12 @@ object DemoServidor {
                 a2 == "incomes" -> lista(EntradaDoMes.serializer(), entradas.filter { it.competencia == mm }.map { EntradaDoMes(it.id, it.pessoa, it.tipo, it.valor, it.competencia, it.recebidoEm) })
                 a2 == "transactions" -> lista(Transacao.serializer(), compras.filter { it.competencia == mm })
                 a2 == "categories" -> lista(Categoria.serializer(), categorias)
+                a2 == "cards" -> {
+                    val total = cartoesDemo.sumOf { it.fatura }
+                    ok(CartoesDoMes.serializer(), CartoesDoMes(cartoesDemo.map { it.copy(
+                        disponivel = it.limite?.let { l -> l - it.usado }, usoPct = it.limite?.let { l -> (it.usado * 100 / l).toInt() },
+                        participacaoPct = if (total == 0L) 0 else (it.fatura * 100 / total).toInt()) }, total, 0))
+                }
                 a2 == "schedule-occurrences" -> lista(Ocorrencia.serializer(), agendas)
                 a2 == "generate-next" -> gerarProximo(mm)
                 else -> vazio
@@ -338,6 +348,13 @@ object DemoServidor {
                 if (i >= 0 && m == "PATCH") { agendas[i] = agendas[i].copy(rotulo = b.txt("rotulo") ?: agendas[i].rotulo, diaDoMes = (b.num("diaDoMes") ?: agendas[i].diaDoMes.toLong()).toInt(), refId = b.txt("refId") ?: agendas[i].refId); return vazio }
             }
             "schedule-occurrences" -> return vazio
+            "cards" -> {
+                if (m == "POST") { cartoesDemo += CartaoMes(id(), b.txt("nome") ?: "Cartão", b.txt("titular") ?: "eu", b.txt("quem"), b.num("limite")); return Resposta(201, "{}") }
+                val i = cartoesDemo.indexOfFirst { it.id == a1 }
+                if (i >= 0 && m == "DELETE") { cartoesDemo.removeAt(i); return Resposta(204, "") }
+                if (i >= 0 && m == "PATCH") { cartoesDemo[i] = cartoesDemo[i].copy(nome = b.txt("nome") ?: cartoesDemo[i].nome, titular = b.txt("titular") ?: cartoesDemo[i].titular, quem = b.txt("quem"), limite = b.num("limite")); return vazio }
+                return vazio
+            }
             "categories" -> { if (m == "POST") categorias += Categoria(id(), b.txt("nome") ?: "Categoria", b.num("limiteMensal")); return vazio }
             "notifications" -> return if (m == "GET") lista(Captura.serializer(), emptyList()) else vazio
             "imports" -> return if (a1 == "preview") ok(PreviaImportacao.serializer(), PreviaImportacao()) else ok(ResultadoImportacao.serializer(), ResultadoImportacao())

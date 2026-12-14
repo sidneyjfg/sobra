@@ -150,6 +150,18 @@ class SobraApi(
     suspend fun categorias(mes: String): List<Categoria> = get("/months/$mes/categories", ListSerializer(Categoria.serializer()))
     suspend fun criarCategoria(nome: String, limite: Long?) { enviar("POST", "/categories", objeto { put("nome", nome); if (limite != null) put("limiteMensal", limite) }) }
     suspend fun mudarLimite(id: String, limite: Long?) { enviar("PATCH", "/categories/$id", objeto { if (limite != null) put("limiteMensal", limite) else put("limiteMensal", JsonNull) }) }
+    suspend fun cartoes(mes: String): CartoesDoMes = get("/months/$mes/cards", CartoesDoMes.serializer())
+    suspend fun criarCartao(nome: String, titular: String, quem: String?, limite: Long?) {
+        enviar("POST", "/cards", objeto { put("nome", nome); put("titular", titular); if (titular == "outro" && !quem.isNullOrBlank()) put("quem", quem); if (limite != null) put("limite", limite) })
+    }
+    suspend fun editarCartao(id: String, nome: String, titular: String, quem: String?, limite: Long?) {
+        enviar("PATCH", "/cards/$id", objeto {
+            put("nome", nome); put("titular", titular)
+            if (titular == "outro" && !quem.isNullOrBlank()) put("quem", quem) else put("quem", JsonNull)
+            if (limite != null) put("limite", limite) else put("limite", JsonNull)
+        })
+    }
+    suspend fun apagarCartao(id: String) { enviar("DELETE", "/cards/$id") }
     suspend fun transacoes(mes: String): List<Transacao> = get("/months/$mes/transactions", ListSerializer(Transacao.serializer()))
     suspend fun confirmarCompra(id: String) { enviar("PATCH", "/transactions/$id", objeto { put("status", "confirmada") }) }
     suspend fun apagarCompra(id: String) { enviar("DELETE", "/transactions/$id") }

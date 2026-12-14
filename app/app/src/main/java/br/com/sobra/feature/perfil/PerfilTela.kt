@@ -75,6 +75,7 @@ fun PerfilTela(c: AppContainer, recarga: Int, ir: (Destino) -> Unit) {
         }
         Grupo {
             Linha("Categorias e limites", icone = Icones.Lista, aoTocar = { ir(Destino.Limites) })
+            Linha("Cartões", icone = Icones.Lista, aoTocar = { ir(Destino.Cartoes) })
             Linha("Metas", icone = Icones.Alvo, aoTocar = { ir(Destino.Metas) })
             Linha("Vales", icone = Icones.Presente, aoTocar = { ir(Destino.Vales) })
             Linha("Recebimentos", icone = Icones.Moeda, aoTocar = { ir(Destino.Recebimentos) })

@@ -54,6 +54,7 @@ import br.com.sobra.feature.dividas.DividasTela
 import br.com.sobra.feature.dividas.NovaDividaTela
 import br.com.sobra.feature.extras.ExtratoTela
 import br.com.sobra.feature.extras.LimitesTela
+import br.com.sobra.feature.extras.CartoesTela
 import br.com.sobra.feature.extras.MetasTela
 import br.com.sobra.feature.extras.NotificacoesTela
 import br.com.sobra.feature.extras.NovoParceladoTela
@@ -160,6 +161,7 @@ private fun Principal(c: AppContainer) {
                 is Destino.Metas -> MetasTela(c, recarga, ::voltar)
                 is Destino.Vales -> ValesTela(c, recarga, ::voltar)
                 is Destino.Limites -> LimitesTela(c, mes, recarga, ::voltar)
+                is Destino.Cartoes -> CartoesTela(c, mes, recarga, ::voltar)
                 is Destino.Recebimentos -> RecebimentosTela(c, mes, mudarMes, recarga, ::voltar)
                 is Destino.Extrato -> ExtratoTela(c, mes, mudarMes, recarga, ::voltar)
                 is Destino.Notificacoes -> NotificacoesTela(c, recarga, ::voltar)
