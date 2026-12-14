@@ -70,11 +70,8 @@ fun PoteVisual(rotuloTopo: String, valor: Long, linhaA: String, linhaB: String, 
         Column(Modifier.fillMaxWidth().padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(rotuloTopo, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(Money.format(valor), color = c.ink, fontSize = if (Money.format(valor).length > 12) 28.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-        }
-        val textoBase = if (nivel > 0.45f) c.onPrimary else c.ink
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(linhaA, color = textoBase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(linhaB, color = textoBase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(linhaA, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+            Text(linhaB, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         }
     }
 }
